@@ -20,6 +20,10 @@ CUSTOM_AUDIO_DIR = PROJECT_DIR / "audio" / "custom"  # archivos propios (no van 
 MUSIC_VOLUME = 0.5
 SFX_VOLUME = 0.7
 
+# Menú: cursor controlado con la mano
+POINTER_MARGIN = 0.22       # borde de la cámara que no se usa, para llegar a las esquinas
+POINTER_SMOOTHING = 18      # mayor = el cursor sigue más rápido (y tiembla más)
+
 # Valores iniciales: ajustar jugando con la cámara real.
 GROUND_Y = 540            # px: borde superior del suelo
 BIRD_X = 220

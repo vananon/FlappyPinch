@@ -86,13 +86,6 @@ def test_practice_never_crashes(keyboard):
     assert keyboard.state is State.PRACTICE
 
 
-def test_pinch_starts_the_game(camera):
-    game, controller = camera
-    controller.push(flap=True)
-    game.update(1 / 60)
-    assert game.state is State.PRACTICE
-
-
 def test_clock_does_not_run_before_playing(keyboard):
     keyboard.start_session()
     keyboard.update(READY_SECONDS / 2)

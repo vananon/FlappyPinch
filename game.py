@@ -17,6 +17,7 @@ from bird import Bird
 from boss import Boss
 from constants import (AIM_KEY_SPEED, AIM_MAX_DEGREES, AIM_TURN_SPEED, BIRD_RADIUS,
                        BOSS_ARRIVAL_SECONDS, BOSS_HP, BOSS_POINTS, ENEMY_POINTS,
+                       POINTER_SMOOTHING,
                        FIRE_INTERVAL, FLAP_SPEED, GROUND_Y, HIT_INVULNERABLE_SECONDS,
                        INTRO_SECONDS, INVULNERABLE_SECONDS, KNOCKOUT_PENALTY,
                        MAX_HEARTS, PART_COUNT, PART_SECONDS, PORTAL_GRACE_SECONDS,
@@ -25,6 +26,7 @@ from constants import (AIM_KEY_SPEED, AIM_MAX_DEGREES, AIM_TURN_SPEED, BIRD_RADI
 from course import Course
 from effects import Effects
 from inventory import Inventory
+from menu import draw_cursor, draw_menu, over_button, pointer_to_screen
 from objects import ObjectField, draw_heart
 from obstacles import Meteor, Pillar, Portal, Saw
 from parts import PARTS
@@ -55,11 +57,16 @@ class Game:
         self.clock = pygame.time.Clock()
         self.big_font = pygame.font.Font(None, 56)
         self.font = pygame.font.Font(None, 30)
+        self.title_font = pygame.font.Font(None, 110)
         self.controller = controller
         self.running = True
 
         self.hand_visible = controller is None
         self.camera_tilt = None  # inclinación de la cabeza; None = sin dato
+        self.cursor = None       # puntero del menú en pantalla
+        self.hand_target = None  # a dónde se dirige el puntero de la mano
+        self.pinched = False     # hubo un pellizco de la cámara en este fotograma
+        self.click = None        # posición de un clic del mouse en este fotograma
         self.preview = None
         self.background = Background()
         self.effects = Effects()
@@ -139,6 +146,7 @@ class Game:
     def _read_input(self):
         """Devuelve (aleteo, enter) combinando teclado y cámara."""
         flap = enter = False
+        self.pinched, self.click = False, None
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 self.running = False
@@ -152,10 +160,18 @@ class Game:
                 elif event.key == pygame.K_m:
                     self.audio.toggle_mute()
 
+            elif event.type == pygame.MOUSEMOTION and not self.camera_active:
+                self.cursor = event.pos
+            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                self.click = event.pos
+
         if self.controller is not None:
             state = self.controller.poll()
             if state is not None:
                 flap = flap or state.flap
+                self.pinched = state.flap
+                point = getattr(state, "cursor", None)
+                self.hand_target = pointer_to_screen(point) if point else None
                 self.hand_visible = state.hand_visible
                 self.preview = state.preview
                 # Opcional: la visión todavía puede no informar la cabeza.
@@ -212,6 +228,27 @@ class Game:
                     self.active_boss = boss = None
 
     # --- lógica ---
+    def _update_cursor(self, dt):
+        """El puntero sigue a la mano con suavidad."""
+        if not self.camera_active:
+            return
+        if self.hand_target is None:
+            self.cursor = None
+        elif self.cursor is None:
+            self.cursor = self.hand_target
+        else:
+            amount = min(1.0, POINTER_SMOOTHING * dt)
+            self.cursor = tuple(c + (t - c) * amount
+                                for c, t in zip(self.cursor, self.hand_target))
+
+    def _menu_selected(self, flap, enter) -> bool:
+        """Con cámara: solo un pellizco sobre el botón. Enter y el mouse sirven siempre."""
+        if enter or over_button(self.click):
+            return True
+        if self.camera_active:
+            return self.pinched and over_button(self.cursor)
+        return flap
+
     def _sync_audio(self):
         """Pone la música de la etapa actual; en reaparición sigue la que sonaba."""
         self.audio.set_paused(self.paused)
@@ -234,9 +271,11 @@ class Game:
             return
         self.state_time += dt
         self.effects.update(dt)
+        self._update_cursor(dt)
 
         if self.state is State.START:
-            if flap or enter:
+            self.background.update(dt, 40)
+            if self._menu_selected(flap, enter):
                 self.practice_flaps = 0
                 self._enter(State.PRACTICE)
         elif self.state is State.PRACTICE:
@@ -403,7 +442,8 @@ class Game:
             self.active_boss.render(self.screen)
         self.background.render_ground(self.screen, number, self.bird.direction < 0)
         # El pájaro parpadea mientras es inmune.
-        if self.invulnerable <= 0 or int(self.invulnerable * 10) % 2 == 0:
+        if self.state is not State.START and (
+                self.invulnerable <= 0 or int(self.invulnerable * 10) % 2 == 0):
             self.bird.render(self.screen)
         if self.inventory.shielded:
             pygame.draw.circle(self.screen, (60, 110, 220),
@@ -413,6 +453,10 @@ class Game:
         self._render_hud()
         self._render_part_info()
         self._render_message()
+        if self.state is State.START:
+            draw_menu(self.screen, self.title_font, self.big_font, self.cursor)
+            if self.cursor is not None:
+                draw_cursor(self.screen, self.cursor)
         pygame.display.flip()
 
     def _text(self, text, font, center=None, topleft=None, color="white"):
@@ -454,7 +498,8 @@ class Game:
             status = "Pellizca para aletear (cabeza sin detectar)"
         else:
             status = "Pellizca: aletear. Inclina la cabeza: apuntar"
-        self._text(status, self.font, center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT - 22))
+        if self.state is not State.START:
+            self._text(status, self.font, center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT - 22))
 
     def _render_part_info(self):
         """Aviso al entrar a la parte y vida del jefe."""
@@ -477,8 +522,6 @@ class Game:
         """(título, [detalles]) del mensaje central, o None si no corresponde."""
         if self.paused:
             return "PAUSA", ["Muestra la mano a la cámara"]
-        if self.state is State.START:
-            return "FLAPPY PINCH", ["Pellizca para empezar", "Tienes 5 minutos"]
         if self.state is State.PRACTICE:
             return "PRÁCTICA", [
                 f"Pellizca, abre los dedos y repite: {self.practice_flaps}/{PRACTICE_FLAPS}",

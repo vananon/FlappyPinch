@@ -54,7 +54,7 @@ class AudioManager(SilentAudio):
         self.paused = False
         try:
             pygame.mixer.quit()
-            pygame.mixer.init(frequency=SAMPLE_RATE, size=-16, channels=1, buffer=512)
+            pygame.mixer.init(frequency=SAMPLE_RATE, size=-16, channels=2, buffer=1024)
             pygame.mixer.set_reserved(1)  # el canal 0 es solo para la música
             self.channel = pygame.mixer.Channel(0)
             self.channel.set_volume(MUSIC_VOLUME)

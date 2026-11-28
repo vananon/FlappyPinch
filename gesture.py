@@ -36,6 +36,7 @@ WRIST = 0
 THUMB_TIP = 4
 INDEX_TIP = 8
 MIDDLE_MCP = 9
+INDEX_MCP = 5   # puntero del menú: casi no se mueve al pellizcar
 
 HAND_CONNECTIONS = (
     (0, 1), (1, 2), (2, 3), (3, 4),          # pulgar
@@ -58,6 +59,8 @@ class GestureState:
     preview: np.ndarray | None  # imagen RGB de la cámara (en espejo) con los puntos
     # -1.0 (izquierda) a 1.0 (derecha) en la vista en espejo; None = sin rostro.
     head_tilt: float | None = None
+    # Puntero de la mano en la imagen en espejo (0..1); None = sin mano.
+    cursor: tuple[float, float] | None = None
 
 
 def now_ms() -> int:
@@ -186,6 +189,7 @@ class GestureController:
         self.landmarker = landmarker
         self.face_landmarker = face_landmarker
         self._head_tilt: float | None = None
+        self._cursor: tuple[float, float] | None = None
         self.detector = detector or PinchDetector()
         self.clock = clock
         self.timeout_ms = timeout_ms
@@ -244,7 +248,7 @@ class GestureController:
         with self._lock:
             if self._new_frame:
                 state = GestureState(self._pending_flap, self._hand_visible, self._preview,
-                                     self._head_tilt)
+                                     self._head_tilt, self._cursor)
                 self._new_frame = False
                 self._pending_flap = False
                 return state
@@ -280,6 +284,9 @@ class GestureController:
             height, width = rgb.shape[:2]
             ratio = pinch_ratio(hand, width, height)
         flap = self.detector.update(ratio)
+        cursor = None
+        if ratio is not None:
+            cursor = (hand[INDEX_MCP].x, hand[INDEX_MCP].y)
 
         # El rostro se analiza antes de dibujar sobre la imagen compartida.
         face = None
@@ -298,6 +305,7 @@ class GestureController:
 
         with self._lock:
             self._head_tilt = tilt
+            self._cursor = cursor
             self.last_ratio = ratio
             self._new_frame = True
             # Si el juego no llamó a poll() desde el último aleteo, no se pierde.

@@ -3,7 +3,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-SAMPLE_RATE = 22050
+SAMPLE_RATE = 44100
 STEPS = 16  # semicorcheas por compás
 MUSIC_PEAK = 0.55
 EFFECT_PEAK = 0.60

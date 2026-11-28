@@ -4,7 +4,7 @@ Aletea juntando el pulgar y el índice frente a la cámara. MediaPipe Hand Landm
 
 ## Cómo se juega
 
-1. Pellizca para empezar.
+1. Pantalla inicial: mueve la mano para llevar el puntero hasta **Jugar** y pellizca para hacer clic. Fuera del botón, el pellizco no hace nada. Enter y el clic del mouse también sirven; en modo teclado, además la barra espaciadora.
 2. Práctica sin choques: 5 aleteos (Enter la salta).
 3. Cuenta regresiva y sesión de 5:00, dividida en cinco partes neón de un minuto. Cada parte está diseñada a mano y siempre es igual: aviso sin peligro, práctica corta, desafío y descanso con objetos.
 
@@ -43,6 +43,8 @@ La tecla M silencia o activa el sonido. Esc cierra el juego. El diseño de cada 
 | `objects.py`, `inventory.py` | B | Objetos, enemigos, balas, corazones y escudo |
 | `session.py` | B | Cronómetro, niveles y puntaje |
 | `audio.py`, `synth.py` | B | Música por etapa y efectos de sonido |
+| `menu.py` | B | Pantalla inicial y puntero con la mano |
+| `cortar_audio.py` | B | Recorta canciones propias para cada parte |
 | `background.py` | B | Fondos neón de cada parte |
 | `main.py`, `constants.py` | Ambos | Arranque y valores compartidos |
 
@@ -55,6 +57,24 @@ Cada etapa tiene su propia música: inicio y práctica, las cinco partes y la pa
 La música y los efectos son originales y se generan por código (`synth.py`), sin archivos de terceros. Para usar audios propios, colócalos en `audio/custom/` con los nombres que indica `audio/custom/LEEME.txt`; Git los ignora. Usa solo audios que tengas permiso de usar.
 
 Para jugar sin sonido: `main.py --sin-sonido`. Los volúmenes se ajustan en `constants.py`.
+
+### Canciones propias por parte
+
+`cortar_audio.py` recorta un minuto de cada canción y lo guarda en `audio/custom/`:
+
+```powershell
+.\.venv\Scripts\python.exe cortar_audio.py "C:\ruta\a\tus\canciones"
+```
+
+| Parte | Canción | Desde |
+| --- | --- | --- |
+| 1 | DJVI_-_Back_On_Track.ogg | 0:38 |
+| 2 | DJVI_-_Back_On_Track.ogg | 1:48 |
+| 3 | ToE.ogg | 0:18 |
+| 4 | ToE.ogg | 2:48 |
+| 5 | Deadlocked.ogg | 1:56 (la subida coincide con el jefe) |
+
+Las canciones y los recortes **no se suben a Git**: cada computadora debe ejecutar el comando con sus propios archivos. Sin ellos suena la música generada.
 
 ## Control con la cabeza
 
