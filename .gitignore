@@ -14,5 +14,9 @@ Thumbs.db
 desktop.ini
 .DS_Store
 
+# Audios propios: no se publican
+audio/custom/*
+!audio/custom/LEEME.txt
+
 # Entregable generado
 PC4_*.zip

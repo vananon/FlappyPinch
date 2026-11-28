@@ -15,6 +15,11 @@ PINCH_OFF = 0.40  # por encima: dedos abiertos, se puede volver a aletear
 CAMERA_TIMEOUT_MS = 500  # sin imágenes durante este tiempo => hand_visible=False
 
 # --- Juego (Desarrollador B) ---
+# Audio
+CUSTOM_AUDIO_DIR = PROJECT_DIR / "audio" / "custom"  # archivos propios (no van a Git)
+MUSIC_VOLUME = 0.5
+SFX_VOLUME = 0.7
+
 # Valores iniciales: ajustar jugando con la cámara real.
 GROUND_Y = 540            # px: borde superior del suelo
 BIRD_X = 220

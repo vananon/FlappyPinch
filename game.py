@@ -11,6 +11,7 @@ from enum import Enum, auto
 import pygame
 
 from aiming import approach, tilt_to_angle
+from audio import SilentAudio
 from background import Background
 from bird import Bird
 from boss import Boss
@@ -46,8 +47,9 @@ MAX_STEP = 1 / 60  # paso máximo para que las balas no atraviesen a los enemigo
 
 
 class Game:
-    def __init__(self, controller=None):
+    def __init__(self, controller=None, audio=None):
         pygame.init()
+        self.audio = audio if audio is not None else SilentAudio()
         pygame.display.set_caption("Flappy Pinch")
         self.screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
         self.clock = pygame.time.Clock()
@@ -117,6 +119,7 @@ class Game:
         if self.inventory.shielded or self.invulnerable > 0:
             return False
         self.inventory.hearts -= 1
+        self.audio.sfx("hit")
         self.effects.flash((255, 40, 60))
         self.effects.burst(self.bird.x, self.bird.y, (255, 90, 90))
         if self.inventory.hearts <= 0:
@@ -146,6 +149,8 @@ class Game:
                     flap = True
                 elif event.key == pygame.K_RETURN:
                     enter = True
+                elif event.key == pygame.K_m:
+                    self.audio.toggle_mute()
 
         if self.controller is not None:
             state = self.controller.poll()
@@ -200,13 +205,30 @@ class Game:
                 self.effects.burst(bullet.x, bullet.y, (255, 200, 60))
                 if boss.defeated:
                     self.effects.flash((255, 220, 90))
+                    self.audio.sfx("boss_down")
                     self.effects.burst(boss.x, boss.y, (255, 40, 90), count=90)
                 if boss.defeated:
                     self.session.add_points(BOSS_POINTS)
                     self.active_boss = boss = None
 
     # --- lógica ---
+    def _sync_audio(self):
+        """Pone la música de la etapa actual; en reaparición sigue la que sonaba."""
+        self.audio.set_paused(self.paused)
+        if self.paused or self.state is State.RESPAWN:
+            return
+        if self.state is State.PLAYING:
+            self.audio.play_music(f"part{self.part_number}")
+        elif self.state is State.FINISHED:
+            self.audio.play_music("final")
+        else:
+            self.audio.play_music("menu")
+
     def update(self, dt: float):
+        self._update_state(dt)
+        self._sync_audio()
+
+    def _update_state(self, dt: float):
         flap, enter = self._read_input()
         if self.paused:
             return
@@ -299,6 +321,7 @@ class Game:
             self.obstacles.append(Portal(SCREEN_WIDTH, step.kind, args["value"]))
 
     def _use_portal(self, portal):
+        self.audio.sfx("portal")
         self.effects.flash(portal.color())
         self.effects.burst(self.bird.x, self.bird.y, portal.color())
         if portal.kind == "speed":
@@ -329,6 +352,7 @@ class Game:
             for enemy in targets:
                 if defeated and enemy not in self.objects.enemies and enemy.x + enemy.radius > 0:
                     self.effects.burst(enemy.x, enemy.y, (200, 90, 230))
+                    self.audio.sfx("defeat")
             self.session.add_points(defeated * ENEMY_POINTS)
             self._hit_boss()
             dt -= step
@@ -337,6 +361,7 @@ class Game:
         for item in list(self.objects.items):
             if item.touches(self.bird.x, self.bird.y, BIRD_RADIUS):
                 self.inventory.collect(item.kind)
+                self.audio.sfx("pickup")
                 self.effects.burst(item.x, item.y, item.COLORS[item.kind], count=10)
                 self.objects.items.remove(item)
 
@@ -499,4 +524,5 @@ class Game:
                 self.update(dt)
                 self.render()
         finally:
+            self.audio.stop()
             pygame.quit()

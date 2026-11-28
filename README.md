@@ -27,7 +27,7 @@ Aletea juntando el pulgar y el índice frente a la cámara. MediaPipe Hand Landm
 5. Si la cámara no ve la mano, el juego y el cronómetro se pausan.
 6. Al terminar se muestran los puntos, las veces sin corazones y si venciste al jefe. Tras 3 segundos, un pellizco vuelve al inicio.
 
-Esc cierra el juego. El diseño de cada parte se edita en `parts.py` y los valores generales en `constants.py`.
+La tecla M silencia o activa el sonido. Esc cierra el juego. El diseño de cada parte se edita en `parts.py` y los valores generales en `constants.py`.
 
 | Archivo | Responsable | Función |
 | --- | --- | --- |
@@ -42,10 +42,19 @@ Esc cierra el juego. El diseño de cada parte se edita en `parts.py` y los valor
 | `aiming.py` | B | Convierte la inclinación de la cabeza en el ángulo del pico |
 | `objects.py`, `inventory.py` | B | Objetos, enemigos, balas, corazones y escudo |
 | `session.py` | B | Cronómetro, niveles y puntaje |
+| `audio.py`, `synth.py` | B | Música por etapa y efectos de sonido |
 | `background.py` | B | Fondos neón de cada parte |
 | `main.py`, `constants.py` | Ambos | Arranque y valores compartidos |
 
 Modo sin cámara, solo con la barra espaciadora: `main.py --sin-camara`.
+
+## Sonido
+
+Cada etapa tiene su propia música: inicio y práctica, las cinco partes y la pantalla final. También hay efectos para choques, objetos, portales, enemigos derrotados y la caída del jefe. La música se pausa junto con el juego.
+
+La música y los efectos son originales y se generan por código (`synth.py`), sin archivos de terceros. Para usar audios propios, colócalos en `audio/custom/` con los nombres que indica `audio/custom/LEEME.txt`; Git los ignora. Usa solo audios que tengas permiso de usar.
+
+Para jugar sin sonido: `main.py --sin-sonido`. Los volúmenes se ajustan en `constants.py`.
 
 ## Control con la cabeza
 

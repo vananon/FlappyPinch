@@ -1,6 +1,7 @@
 import argparse
 from contextlib import nullcontext
 
+from audio import AudioManager, SilentAudio
 from constants import CAMERA_INDEX
 from game import Game
 from gesture import GestureController
@@ -12,11 +13,14 @@ def main():
                         help="Índice de cámara (0 por defecto)")
     parser.add_argument("--sin-camara", action="store_true",
                         help="Jugar solo con la barra espaciadora")
+    parser.add_argument("--sin-sonido", action="store_true",
+                        help="Jugar sin música ni efectos (la tecla M silencia en juego)")
     args = parser.parse_args()
 
     controller = None if args.sin_camara else GestureController(args.camara)
     with controller if controller is not None else nullcontext():
-        Game(controller).loop()
+        audio = SilentAudio() if args.sin_sonido else AudioManager()
+        Game(controller, audio=audio).loop()
 
 
 if __name__ == "__main__":

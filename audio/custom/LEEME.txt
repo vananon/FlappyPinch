@@ -1,0 +1,13 @@
+Audios propios (opcional)
+
+Coloca aquí archivos .ogg, .mp3 o .wav con estos nombres para reemplazar
+los sonidos generados por el juego:
+
+  Música:   menu, part1, part2, part3, part4, part5, final
+  Efectos:  hit, pickup, portal, defeat, boss_down
+
+Ejemplo: part1.mp3
+
+La música se repite en bucle mientras dura la etapa.
+Git ignora estos archivos, así que no se publican en el repositorio.
+Usa solo audios que tengas permiso de usar.
