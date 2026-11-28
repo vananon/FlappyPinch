@@ -4,7 +4,7 @@ import random
 
 import pygame
 
-from constants import SCREEN_HEIGHT, SCREEN_WIDTH
+from flappypinch.constants import SCREEN_HEIGHT, SCREEN_WIDTH
 
 FLASH_MAX_ALPHA = 90   # suave a propósito: sin destellos agresivos
 FLASH_SECONDS = 0.45

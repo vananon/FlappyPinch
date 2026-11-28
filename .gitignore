@@ -18,5 +18,8 @@ desktop.ini
 audio/custom/*
 !audio/custom/LEEME.txt
 
+# Resultados de pruebas manuales
+resultados_pruebas.csv
+
 # Entregable generado
 PC4_*.zip

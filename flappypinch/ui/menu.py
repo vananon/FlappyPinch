@@ -1,7 +1,7 @@
 """Pantalla inicial: título, botón Jugar y cursor controlado con la mano."""
 import pygame
 
-from constants import POINTER_MARGIN, SCREEN_HEIGHT, SCREEN_WIDTH
+from flappypinch.constants import POINTER_MARGIN, SCREEN_HEIGHT, SCREEN_WIDTH
 
 TITLE = "FlappyPinch"
 BUTTON = pygame.Rect(0, 0, 260, 90)

@@ -10,27 +10,28 @@ from enum import Enum, auto
 
 import pygame
 
-from aiming import approach, tilt_to_angle
-from audio import SilentAudio
-from background import Background
-from bird import Bird
-from boss import Boss
-from constants import (AIM_KEY_SPEED, AIM_MAX_DEGREES, AIM_TURN_SPEED, BIRD_RADIUS,
-                       BOSS_ARRIVAL_SECONDS, BOSS_HP, BOSS_POINTS, ENEMY_POINTS,
-                       POINTER_SMOOTHING,
-                       FIRE_INTERVAL, FLAP_SPEED, GROUND_Y, HIT_INVULNERABLE_SECONDS,
-                       INTRO_SECONDS, INVULNERABLE_SECONDS, KNOCKOUT_PENALTY,
-                       MAX_HEARTS, PART_COUNT, PART_SECONDS, PORTAL_GRACE_SECONDS,
-                       PRACTICE_FLAPS, PREVIEW_SIZE, READY_SECONDS, RESPAWN_SECONDS,
-                       REST_SECONDS, RESTART_DELAY_SECONDS, SCREEN_HEIGHT, SCREEN_WIDTH)
-from course import Course
-from effects import Effects
-from inventory import Inventory
-from menu import draw_cursor, draw_menu, over_button, pointer_to_screen
-from objects import ObjectField, draw_heart
-from obstacles import Meteor, Pillar, Portal, Saw
-from parts import PARTS
-from session import Session
+from flappypinch.game.aiming import approach, tilt_to_angle
+from flappypinch.sound.audio import SilentAudio
+from flappypinch.ui.background import Background
+from flappypinch.entities.bird import Bird
+from flappypinch.entities.boss import Boss
+from flappypinch.constants import (AIM_KEY_SPEED, AIM_MAX_DEGREES, AIM_TURN_SPEED,
+                                   BIRD_RADIUS, BOSS_ARRIVAL_SECONDS, BOSS_HP, BOSS_POINTS,
+                                   ENEMY_POINTS, POINTER_SMOOTHING, FIRE_INTERVAL,
+                                   FLAP_SPEED, GROUND_Y, HIT_INVULNERABLE_SECONDS,
+                                   INTRO_SECONDS, INVULNERABLE_SECONDS, KNOCKOUT_PENALTY,
+                                   MAX_HEARTS, PART_COUNT, PART_SECONDS,
+                                   PORTAL_GRACE_SECONDS, PRACTICE_FLAPS, PREVIEW_SIZE,
+                                   READY_SECONDS, RESPAWN_SECONDS, REST_SECONDS,
+                                   RESTART_DELAY_SECONDS, SCREEN_HEIGHT, SCREEN_WIDTH)
+from flappypinch.game.course import Course
+from flappypinch.ui.effects import Effects
+from flappypinch.entities.inventory import Inventory
+from flappypinch.ui.menu import draw_cursor, draw_menu, over_button, pointer_to_screen
+from flappypinch.entities.objects import ObjectField, draw_heart
+from flappypinch.entities.obstacles import Meteor, Pillar, Portal, Saw
+from flappypinch.game.parts import PARTS
+from flappypinch.game.session import Session
 
 
 class State(Enum):

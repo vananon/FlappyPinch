@@ -9,11 +9,11 @@ import numpy as np
 import pygame
 import pytest
 
-from constants import PART_SECONDS, POINTER_MARGIN, SCREEN_HEIGHT, SCREEN_WIDTH
-from cortar_audio import SEGMENTS, cut, export_segments
-from game import Game, State
-from gesture import INDEX_MCP, GestureState
-from menu import BUTTON, pointer_to_screen
+from flappypinch.constants import PART_SECONDS, POINTER_MARGIN, SCREEN_HEIGHT, SCREEN_WIDTH
+from tools.cortar_audio import SEGMENTS, cut, export_segments
+from flappypinch.game.game import Game, State
+from flappypinch.vision.gesture import INDEX_MCP, GestureState
+from flappypinch.ui.menu import BUTTON, pointer_to_screen
 
 
 class Hand:

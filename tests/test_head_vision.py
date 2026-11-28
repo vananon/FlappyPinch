@@ -6,9 +6,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from constants import FACE_MODEL
-from gesture import (CHIN, FOREHEAD, GestureController, PinchDetector,
-                     create_face_landmarker, head_tilt)
+from flappypinch.constants import FACE_MODEL
+from flappypinch.vision.gesture import (CHIN, FOREHEAD, GestureController, PinchDetector,
+                                        create_face_landmarker, head_tilt)
 
 WIDTH, HEIGHT = 640, 480
 

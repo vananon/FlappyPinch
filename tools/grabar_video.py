@@ -1,7 +1,7 @@
 """Graba un video de prueba con un número conocido de pellizcos.
 
-    .venv\\Scripts\\python.exe grabar_video.py pellizcos_10 --aleteos 10
-    .venv\\Scripts\\python.exe grabar_video.py mantener --aleteos 1 --nota "dedos juntos 5 s"
+    .venv\\Scripts\\python.exe -m tools.grabar_video pellizcos_10 --aleteos 10
+    .venv\\Scripts\\python.exe -m tools.grabar_video mantener --aleteos 1 --nota "dedos juntos 5 s"
 
 Guarda tests/videos/<nombre>.mp4 y tests/videos/<nombre>.json con los aleteos
 esperados. tests/test_videos.py pasa cada video por el modelo real de MediaPipe
@@ -17,7 +17,7 @@ from datetime import datetime
 
 import cv2
 
-from constants import CAMERA_INDEX, PROJECT_DIR
+from flappypinch.constants import CAMERA_INDEX, PROJECT_DIR
 
 VIDEOS_DIR = PROJECT_DIR / "tests" / "videos"
 COUNTDOWN_S = 3

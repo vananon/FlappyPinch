@@ -2,7 +2,7 @@ from pathlib import Path
 
 SCREEN_WIDTH = 800
 SCREEN_HEIGHT = 600
-PROJECT_DIR = Path(__file__).resolve().parent
+PROJECT_DIR = Path(__file__).resolve().parent.parent  # raíz del proyecto
 
 # --- Visión (Desarrollador A) ---
 HAND_MODEL = PROJECT_DIR / "models" / "hand_landmarker.task"

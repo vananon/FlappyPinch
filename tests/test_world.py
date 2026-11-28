@@ -1,7 +1,7 @@
 """Pruebas del pájaro y los obstáculos (lógica pura, sin pantalla)."""
-from bird import Bird
-from constants import BIRD_RADIUS, FLAP_SPEED, GROUND_Y
-from obstacles import Meteor, Pillar, Portal, Saw
+from flappypinch.entities.bird import Bird
+from flappypinch.constants import BIRD_RADIUS, FLAP_SPEED, GROUND_Y
+from flappypinch.entities.obstacles import Meteor, Pillar, Portal, Saw
 
 
 def test_gravity_makes_the_bird_fall():

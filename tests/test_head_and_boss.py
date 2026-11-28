@@ -7,13 +7,13 @@ os.environ["SDL_VIDEODRIVER"] = "dummy"
 import pygame
 import pytest
 
-from aiming import tilt_to_angle
-from boss import Boss
-from constants import (AIM_MAX_DEGREES, BIRD_X, BOSS_ARRIVAL_SECONDS, BOSS_HP,
-                       BOSS_POINTS, FIRE_INTERVAL, INTRO_SECONDS, PART_SECONDS,
-                       READY_SECONDS, REST_SECONDS)
-from game import Game, State
-from objects import Bullet
+from flappypinch.game.aiming import tilt_to_angle
+from flappypinch.entities.boss import Boss
+from flappypinch.constants import (AIM_MAX_DEGREES, BIRD_X, BOSS_ARRIVAL_SECONDS, BOSS_HP,
+                                   BOSS_POINTS, FIRE_INTERVAL, INTRO_SECONDS, PART_SECONDS,
+                                   READY_SECONDS, REST_SECONDS)
+from flappypinch.game.game import Game, State
+from flappypinch.entities.objects import Bullet
 
 
 class HeadController:

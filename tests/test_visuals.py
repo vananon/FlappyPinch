@@ -6,9 +6,9 @@ os.environ["SDL_VIDEODRIVER"] = "dummy"
 import pygame
 import pytest
 
-from constants import PART_SECONDS, READY_SECONDS
-from effects import FLASH_MAX_ALPHA, Effects
-from game import Game
+from flappypinch.constants import PART_SECONDS, READY_SECONDS
+from flappypinch.ui.effects import FLASH_MAX_ALPHA, Effects
+from flappypinch.game.game import Game
 
 
 def test_flash_and_particles_expire():
@@ -42,7 +42,7 @@ def test_each_part_has_its_own_sky(game, number):
         game.effects.update(1 / 60)
     game.render()
     seen = tuple(game.screen.get_at((400, 2)))[:3]
-    from parts import PARTS
+    from flappypinch.game.parts import PARTS
     assert all(abs(a - b) <= 40 for a, b in zip(seen, PARTS[number - 1].sky))
 
 

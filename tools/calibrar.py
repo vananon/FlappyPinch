@@ -1,7 +1,7 @@
 """Herramienta para calibrar el pellizco y probar la cámara, sin el juego.
 
-    .venv\\Scripts\\python.exe calibrar.py --camara 0
-    .venv\\Scripts\\python.exe calibrar.py --camara 1 --on 0.22 --off 0.38
+    .venv\\Scripts\\python.exe -m tools.calibrar --camara 0
+    .venv\\Scripts\\python.exe -m tools.calibrar --camara 1 --on 0.22 --off 0.38
 
 Muestra la cámara con los puntos de la mano, la medida del pellizco en vivo,
 los dos umbrales y un contador de aleteos (prueba de los 30 pellizcos).
@@ -9,7 +9,7 @@ Teclas: R reinicia el contador, Q o Esc sale.
 
 Para registrar una prueba manual en resultados_pruebas.csv (para el informe):
 
-    .venv\\Scripts\\python.exe calibrar.py --prueba "30 pellizcos" --esperados 30 --luz Aula
+    .venv\\Scripts\\python.exe -m tools.calibrar --prueba "30 pellizcos" --esperados 30 --luz Aula
 
 Al salir con Q se añade una fila con los aleteos contados y si coincide.
 """
@@ -22,8 +22,8 @@ from time import monotonic
 import cv2
 import numpy as np
 
-from constants import CAMERA_INDEX, PINCH_OFF, PINCH_ON, PROJECT_DIR
-from gesture import GestureController, PinchDetector
+from flappypinch.constants import CAMERA_INDEX, PINCH_OFF, PINCH_ON, PROJECT_DIR
+from flappypinch.vision.gesture import GestureController, PinchDetector
 
 BAR_HEIGHT = 90
 BAR_MAX = 1.0  # valor de la medida que llena la barra

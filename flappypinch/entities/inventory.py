@@ -1,6 +1,6 @@
 """Estado del jugador: corazones y escudo."""
-from constants import MAX_HEARTS, SHIELD_SECONDS
-from objects import ItemKind
+from flappypinch.constants import MAX_HEARTS, SHIELD_SECONDS
+from flappypinch.entities.objects import ItemKind
 
 
 class Inventory:

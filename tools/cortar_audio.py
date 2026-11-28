@@ -1,6 +1,6 @@
 """Recorta un fragmento de cada canción para cada parte del juego.
 
-Uso:  python cortar_audio.py "C:\\ruta\\a\\tus\\canciones"
+Uso:  python -m tools.cortar_audio "C:\\ruta\\a\\tus\\canciones"
 
 Guarda partN.wav en audio/custom/, que Git ignora: las canciones y los
 recortes no se publican. Usa solo canciones que tengas permiso de usar.
@@ -14,8 +14,8 @@ from pathlib import Path
 import numpy as np
 import pygame
 
-from constants import CUSTOM_AUDIO_DIR, PART_SECONDS
-from synth import SAMPLE_RATE
+from flappypinch.constants import CUSTOM_AUDIO_DIR, PART_SECONDS
+from flappypinch.sound.synth import SAMPLE_RATE
 
 FADE_IN = 0.05   # segundos
 FADE_OUT = 1.0

@@ -4,8 +4,8 @@ from enum import Enum, auto
 
 import pygame
 
-from constants import (BULLET_RADIUS, BULLET_SPEED, ENEMY_EXTRA_SPEED, ENEMY_RADIUS,
-                       GROUND_Y, ITEM_RADIUS, SCREEN_WIDTH)
+from flappypinch.constants import (BULLET_RADIUS, BULLET_SPEED, ENEMY_EXTRA_SPEED,
+                                   ENEMY_RADIUS, GROUND_Y, ITEM_RADIUS, SCREEN_WIDTH)
 
 
 class ItemKind(Enum):

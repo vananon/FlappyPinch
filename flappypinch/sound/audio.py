@@ -8,8 +8,8 @@ from pathlib import Path
 import numpy as np
 import pygame
 
-from constants import CUSTOM_AUDIO_DIR, MUSIC_VOLUME, SFX_VOLUME
-from synth import EFFECTS, SAMPLE_RATE, TRACKS, render_effect, render_track
+from flappypinch.constants import CUSTOM_AUDIO_DIR, MUSIC_VOLUME, SFX_VOLUME
+from flappypinch.sound.synth import EFFECTS, SAMPLE_RATE, TRACKS, render_effect, render_track
 
 EXTENSIONS = (".ogg", ".mp3", ".wav")
 

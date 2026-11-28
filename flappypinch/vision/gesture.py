@@ -23,9 +23,9 @@ import cv2
 import mediapipe as mp
 import numpy as np
 
-from constants import (CAMERA_TIMEOUT_MS, FACE_MODEL, HAND_MODEL, HEAD_FULL_TILT_DEGREES,
-                       PINCH_OFF, PINCH_ON)
-from webcam import Webcam
+from flappypinch.constants import (CAMERA_TIMEOUT_MS, FACE_MODEL, HAND_MODEL,
+                                   HEAD_FULL_TILT_DEGREES, PINCH_OFF, PINCH_ON)
+from flappypinch.vision.webcam import Webcam
 
 # Índices de los puntos del rostro: frente y mentón (como en la demo del profesor).
 FOREHEAD = 10

@@ -6,11 +6,11 @@ os.environ["SDL_VIDEODRIVER"] = "dummy"
 import pygame
 import pytest
 
-from constants import (INVULNERABLE_SECONDS, PRACTICE_FLAPS, READY_SECONDS,
-                       RESPAWN_SECONDS, RESTART_DELAY_SECONDS, SESSION_SECONDS)
-from game import Game, State
-from gesture import GestureState
-from obstacles import Pillar
+from flappypinch.constants import (INVULNERABLE_SECONDS, PRACTICE_FLAPS, READY_SECONDS,
+                                   RESPAWN_SECONDS, RESTART_DELAY_SECONDS, SESSION_SECONDS)
+from flappypinch.game.game import Game, State
+from flappypinch.vision.gesture import GestureState
+from flappypinch.entities.obstacles import Pillar
 
 
 class FakeController:

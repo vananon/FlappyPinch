@@ -1,10 +1,10 @@
 import argparse
 from contextlib import nullcontext
 
-from audio import AudioManager, SilentAudio
-from constants import CAMERA_INDEX
-from game import Game
-from gesture import GestureController
+from flappypinch.sound.audio import AudioManager, SilentAudio
+from flappypinch.constants import CAMERA_INDEX
+from flappypinch.game.game import Game
+from flappypinch.vision.gesture import GestureController
 
 
 def main():

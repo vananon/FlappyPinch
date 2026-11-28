@@ -9,13 +9,13 @@ import numpy as np
 import pygame
 import pytest
 
-from audio import AudioManager, SilentAudio, custom_file
-from constants import PART_SECONDS, READY_SECONDS, SESSION_SECONDS
-from game import Game, State
-from gesture import GestureState
-from objects import Item, ItemKind
-from obstacles import Portal
-from synth import EFFECTS, SAMPLE_RATE, TRACKS, render_effect, render_track
+from flappypinch.sound.audio import AudioManager, SilentAudio, custom_file
+from flappypinch.constants import PART_SECONDS, READY_SECONDS, SESSION_SECONDS
+from flappypinch.game.game import Game, State
+from flappypinch.vision.gesture import GestureState
+from flappypinch.entities.objects import Item, ItemKind
+from flappypinch.entities.obstacles import Portal
+from flappypinch.sound.synth import EFFECTS, SAMPLE_RATE, TRACKS, render_effect, render_track
 
 STAGES = ["menu", "part1", "part2", "part3", "part4", "part5", "final"]
 
