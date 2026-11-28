@@ -2,7 +2,18 @@
 
 Aletea juntando el pulgar y el índice frente a la cámara. MediaPipe Hand Landmarker detecta la mano y cada pellizco produce un solo aleteo; hay que abrir los dedos antes del siguiente. La barra espaciadora también aletea.
 
-> El proyecto parte de la demo del profesor (Demo_Cohetes). Mientras el juego está en desarrollo, `main.py` todavía ejecuta esa demo.
+> Estado: la visión está lista. `game.py` es un juego provisional (un círculo que aletea) para probar la conexión; el Desarrollador B lo reemplaza por el juego real.
+
+| Archivo | Responsable | Función |
+| --- | --- | --- |
+| `webcam.py` | A | Captura en un hilo aparte (de la demo del profesor) |
+| `gesture.py` | A | Detección de la mano y del pellizco |
+| `calibrar.py` | A | Ventana para calibrar el pellizco y probar cámaras |
+| `models/hand_landmarker.task` | A | Modelo de MediaPipe |
+| `game.py` | B | Estados y bucle principal (ahora provisional) |
+| `main.py`, `constants.py` | Ambos | Arranque y valores compartidos |
+
+Modo sin cámara, solo con la barra espaciadora: `main.py --sin-camara`.
 
 ## Instalación en Windows 11
 
@@ -69,11 +80,45 @@ with GestureController(camera_index) as controller:
     controller.camera_available  # False si la cámara no abrió o se desconectó
 ```
 
-## Pruebas automáticas
+## Pruebas
+
+Instala pytest una vez: `.\.venv\Scripts\python.exe -m pip install pytest`.
+
+| Nivel | Archivo | Qué prueba | Cámara |
+| --- | --- | --- | --- |
+| 1. Unitarias | `tests/test_gesture.py` | Medida del pellizco, umbrales, mano ausente, límite de 500 ms | No (simulada) |
+| 2. Con video | `tests/test_videos.py` | El modelo real de MediaPipe sobre videos con aleteos conocidos | No (video grabado) |
+| 3. Manuales | `calibrar.py --prueba ...` | Prueba en vivo con distintas cámaras y luces | Sí |
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install pytest
-.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe -m pytest                # todo
+.\.venv\Scripts\python.exe -m pytest -m "not video" # solo unitarias (rápidas)
+.\.venv\Scripts\python.exe -m pytest -m video -v -s # solo videos, con detalle
 ```
 
-Las pruebas de `tests/test_gesture.py` no usan la cámara ni el modelo.
+### Grabar los videos de prueba (nivel 2)
+
+`grabar_video.py` da 3 segundos de cuenta regresiva y graba 20 segundos. Guarda `tests/videos/<nombre>.mp4` y un `.json` con los aleteos esperados. Casos recomendados:
+
+```powershell
+.\.venv\Scripts\python.exe grabar_video.py pellizcos_10 --aleteos 10 --nota "10 pellizcos normales"
+.\.venv\Scripts\python.exe grabar_video.py mantener --aleteos 1 --nota "abrir, juntar y mantener 10 s"
+.\.venv\Scripts\python.exe grabar_video.py sin_pellizco --aleteos 0 --nota "mano abierta moviéndose"
+.\.venv\Scripts\python.exe grabar_video.py reaparece_cerrada --aleteos 1 --nota "entra cerrada, abre y pellizca 1 vez"
+.\.venv\Scripts\python.exe grabar_video.py cerca_lejos --aleteos 6 --nota "3 pellizcos cerca y 3 lejos"
+```
+
+Si te equivocas al contar mientras grabas, corrige `aleteos_esperados` en el `.json` o vuelve a grabar con `--sobrescribir`. Q cancela la grabación.
+
+### Pruebas manuales (nivel 3)
+
+Con `--prueba`, `calibrar.py` añade una fila a `resultados_pruebas.csv` al salir con Q (fecha, cámara, luz, umbrales, aleteos esperados y contados, OK o FALLA):
+
+```powershell
+.\.venv\Scripts\python.exe calibrar.py --prueba "30 pellizcos" --esperados 30 --luz Aula
+.\.venv\Scripts\python.exe calibrar.py --prueba "Dedos juntos 5 s" --esperados 1 --luz Aula
+.\.venv\Scripts\python.exe calibrar.py --prueba "30 pellizcos" --esperados 30 --luz "Poca luz"
+.\.venv\Scripts\python.exe calibrar.py --camara 1 --dispositivo "Camo USB" --prueba "30 pellizcos" --esperados 30 --luz Aula
+```
+
+El CSV se abre en Excel y sirve como tabla de resultados para el informe.

@@ -6,18 +6,53 @@
 Muestra la cámara con los puntos de la mano, la medida del pellizco en vivo,
 los dos umbrales y un contador de aleteos (prueba de los 30 pellizcos).
 Teclas: R reinicia el contador, Q o Esc sale.
+
+Para registrar una prueba manual en resultados_pruebas.csv (para el informe):
+
+    .venv\\Scripts\\python.exe calibrar.py --prueba "30 pellizcos" --esperados 30 --luz Aula
+
+Al salir con Q se añade una fila con los aleteos contados y si coincide.
 """
 import argparse
+import csv
+from datetime import datetime
+from pathlib import Path
 from time import monotonic
 
 import cv2
 import numpy as np
 
-from constants import CAMERA_INDEX, PINCH_OFF, PINCH_ON
+from constants import CAMERA_INDEX, PINCH_OFF, PINCH_ON, PROJECT_DIR
 from gesture import GestureController, PinchDetector
 
 BAR_HEIGHT = 90
 BAR_MAX = 1.0  # valor de la medida que llena la barra
+RESULTS_CSV = PROJECT_DIR / "resultados_pruebas.csv"
+CSV_FIELDS = ["fecha", "prueba", "dispositivo", "indice_camara", "luz", "umbral_on",
+              "umbral_off", "esperados", "contados", "resultado", "fps_promedio"]
+
+
+def save_result(path, args, flaps, fps):
+    if args.esperados is None:
+        result = ""
+    else:
+        result = "OK" if flaps == args.esperados else "FALLA"
+    row = {
+        "fecha": datetime.now().isoformat(sep=" ", timespec="seconds"),
+        "prueba": args.prueba, "dispositivo": args.dispositivo,
+        "indice_camara": args.camara, "luz": args.luz,
+        "umbral_on": args.on, "umbral_off": args.off,
+        "esperados": "" if args.esperados is None else args.esperados,
+        "contados": flaps, "resultado": result, "fps_promedio": round(fps, 1),
+    }
+    new_file = not path.exists()
+    # utf-8-sig para que Excel muestre bien las tildes.
+    with path.open("a", newline="", encoding="utf-8-sig" if new_file else "utf-8") as file:
+        writer = csv.DictWriter(file, fieldnames=CSV_FIELDS)
+        if new_file:
+            writer.writeheader()
+        writer.writerow(row)
+    print(f"Registrado en {path.name}: {args.prueba} -> {flaps} aleteos {result}")
 
 
 def draw_panel(width, ratio, on, off, armed, flaps, hand_visible, fps):
@@ -53,10 +88,16 @@ def main():
     parser.add_argument("--camara", type=int, default=CAMERA_INDEX, help="Índice de cámara")
     parser.add_argument("--on", type=float, default=PINCH_ON, help="Umbral de pellizco")
     parser.add_argument("--off", type=float, default=PINCH_OFF, help="Umbral de rearme")
+    parser.add_argument("--prueba", help="Nombre de la prueba: al salir se registra en el CSV")
+    parser.add_argument("--esperados", type=int, help="Aleteos que deberían contarse")
+    parser.add_argument("--dispositivo", default="Webcam", help="Webcam, Camo USB, Camo WiFi...")
+    parser.add_argument("--luz", default="", help="Condición de luz: Aula, Poca luz, Ventana...")
+    parser.add_argument("--csv", default=str(RESULTS_CSV), help="Archivo de resultados")
     args = parser.parse_args()
 
     controller = GestureController(args.camara, detector=PinchDetector(args.on, args.off))
     flaps, frames, fps, fps_start = 0, 0, 0.0, monotonic()
+    total_frames, session_start = 0, monotonic()
     preview, hand_visible = None, False
     window = "Calibrar pellizco (R reinicia, Q sale)"
 
@@ -68,6 +109,7 @@ def main():
                 if state.preview is not None:
                     preview = state.preview
                     frames += 1
+                    total_frames += 1
                 if state.flap:
                     flaps += 1
                     print(f"Aleteo {flaps}")
@@ -100,6 +142,9 @@ def main():
             if cv2.getWindowProperty(window, cv2.WND_PROP_VISIBLE) < 1:
                 break
     cv2.destroyAllWindows()
+
+    if args.prueba:
+        save_result(Path(args.csv), args, flaps, total_frames / (monotonic() - session_start))
 
 
 if __name__ == "__main__":
