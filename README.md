@@ -2,7 +2,21 @@
 
 Aletea juntando el pulgar y el índice frente a la cámara. MediaPipe Hand Landmarker detecta la mano y cada pellizco produce un solo aleteo; hay que abrir los dedos antes del siguiente. La barra espaciadora también aletea.
 
-> Estado: la visión está lista. `game.py` es un juego provisional (un círculo que aletea) para probar la conexión; el Desarrollador B lo reemplaza por el juego real.
+## Cómo se juega
+
+1. Pellizca para empezar.
+2. Práctica sin choques: 5 aleteos (Enter la salta).
+3. Cuenta regresiva y sesión de 5:00, con un nivel nuevo cada minuto. Cada nivel es más rápido y tiene huecos más estrechos.
+4. Cada tubería superada suma 1 punto. Tienes 5 corazones: chocar con una tubería, el suelo o un enemigo quita uno y da 1.5 segundos de inmunidad (el pájaro parpadea).
+   - Sin corazones, pierdes hasta 10 puntos y reapareces tras 2 segundos con la salud completa. El cronómetro sigue, así la sesión siempre dura 5 minutos.
+   - **Balas** (naranja): +3, máximo 9; empiezas con 3. Si hay un enemigo adelante y casi a tu altura, el mismo pellizco (o la barra) también dispara, con una sola bala en el aire a la vez. Derrotar un enemigo suma 2 puntos. Las tuberías detienen las balas.
+   - **Curación** (corazón): recupera 1 corazón.
+   - **Escudo** (azul): 6 segundos sin daño; atraviesas tuberías y destruyes enemigos al tocarlos. Al terminar quedan 1.5 segundos de inmunidad.
+   - Los enemigos aparecen cada 9 segundos en el nivel 1 y cada 5 en el nivel 5.
+5. Si la cámara no ve la mano, el juego y el cronómetro se pausan.
+6. Al terminar se muestran los puntos y los choques. Tras 3 segundos, un pellizco vuelve al inicio.
+
+Esc cierra el juego. La dificultad y los tiempos se ajustan en `constants.py`.
 
 | Archivo | Responsable | Función |
 | --- | --- | --- |
@@ -10,7 +24,11 @@ Aletea juntando el pulgar y el índice frente a la cámara. MediaPipe Hand Landm
 | `gesture.py` | A | Detección de la mano y del pellizco |
 | `calibrar.py` | A | Ventana para calibrar el pellizco y probar cámaras |
 | `models/hand_landmarker.task` | A | Modelo de MediaPipe |
-| `game.py` | B | Estados y bucle principal (ahora provisional) |
+| `game.py` | B | Estados, mensajes y bucle principal |
+| `bird.py`, `pipe.py` | B | Física, tuberías y colisiones |
+| `objects.py`, `inventory.py` | B | Objetos, enemigos, balas, corazones y escudo |
+| `session.py` | B | Cronómetro, niveles y puntaje |
+| `background.py` | B | Fondo con desplazamiento horizontal |
 | `main.py`, `constants.py` | Ambos | Arranque y valores compartidos |
 
 Modo sin cámara, solo con la barra espaciadora: `main.py --sin-camara`.
@@ -87,6 +105,7 @@ Instala pytest una vez: `.\.venv\Scripts\python.exe -m pip install pytest`.
 | Nivel | Archivo | Qué prueba | Cámara |
 | --- | --- | --- | --- |
 | 1. Unitarias | `tests/test_gesture.py` | Medida del pellizco, umbrales, mano ausente, límite de 500 ms | No (simulada) |
+| 1. Unitarias | `tests/test_world.py`, `tests/test_session.py`, `tests/test_game.py`, `tests/test_objects.py` | Física, colisiones, puntaje, cronómetro, niveles, estados y pausa | No (simulada) |
 | 2. Con video | `tests/test_videos.py` | El modelo real de MediaPipe sobre videos con aleteos conocidos | No (video grabado) |
 | 3. Manuales | `calibrar.py --prueba ...` | Prueba en vivo con distintas cámaras y luces | Sí |
 
