@@ -6,17 +6,28 @@ Aletea juntando el pulgar y el índice frente a la cámara. MediaPipe Hand Landm
 
 1. Pellizca para empezar.
 2. Práctica sin choques: 5 aleteos (Enter la salta).
-3. Cuenta regresiva y sesión de 5:00, con un nivel nuevo cada minuto. Cada nivel es más rápido y tiene huecos más estrechos.
-4. Cada tubería superada suma 1 punto. Tienes 5 corazones: chocar con una tubería, el suelo o un enemigo quita uno y da 1.5 segundos de inmunidad (el pájaro parpadea).
-   - Sin corazones, pierdes hasta 10 puntos y reapareces tras 2 segundos con la salud completa. El cronómetro sigue, así la sesión siempre dura 5 minutos.
-   - **Balas** (naranja): +3, máximo 9; empiezas con 3. Si hay un enemigo adelante y casi a tu altura, el mismo pellizco (o la barra) también dispara, con una sola bala en el aire a la vez. Derrotar un enemigo suma 2 puntos. Las tuberías detienen las balas.
-   - **Curación** (corazón): recupera 1 corazón.
-   - **Escudo** (azul): 6 segundos sin daño; atraviesas tuberías y destruyes enemigos al tocarlos. Al terminar quedan 1.5 segundos de inmunidad.
-   - Los enemigos aparecen cada 9 segundos en el nivel 1 y cada 5 en el nivel 5.
-5. Si la cámara no ve la mano, el juego y el cronómetro se pausan.
-6. Al terminar se muestran los puntos y los choques. Tras 3 segundos, un pellizco vuelve al inicio.
+3. Cuenta regresiva y sesión de 5:00, dividida en cinco partes neón de un minuto. Cada parte está diseñada a mano y siempre es igual: aviso sin peligro, práctica corta, desafío y descanso con objetos.
 
-Esc cierra el juego. La dificultad y los tiempos se ajustan en `constants.py`.
+   | Parte | Escena | Novedad |
+   | --- | --- | --- |
+   | 1. Arranque | Ciudad, azul | Pilares y primeros objetos |
+   | 2. Cacería | Fábrica, rojo | Pilares móviles y enemigos |
+   | 3. Vacío | Espacio, morado | Meteoritos y movimiento con la cabeza |
+   | 4. Inversión | Tormenta, verde | Sierras, gravedad invertida, velocidad y viento |
+   | 5. Núcleo | Rojo y negro | Jefe final con tres fases |
+
+4. Cada pilar o sierra superado suma 1 punto. Tienes 5 corazones: chocar con un pilar, una sierra, un meteorito, un enemigo o el borde peligroso quita uno y da 1.5 segundos de inmunidad (el pájaro parpadea).
+   - Sin corazones, pierdes hasta 10 puntos y reapareces tras 2 segundos con la salud completa. El cronómetro sigue, así la sesión siempre dura 5 minutos.
+   - **Balas** (naranja): +3, máximo 9; empiezas con 3. Si hay un enemigo o el jefe adelante y casi a tu altura, el mismo pellizco (o la barra) también dispara, con una sola bala en el aire a la vez. Derrotar un enemigo suma 2 puntos. Pilares y sierras detienen las balas.
+   - **Curación** (corazón): recupera 1 corazón.
+   - **Escudo** (azul): 6 segundos sin daño; atraviesas obstáculos y destruyes enemigos y meteoritos al tocarlos. Al terminar quedan 1.5 segundos de inmunidad.
+   - **Portales:** amarillo invierte la gravedad (caes hacia arriba, el pellizco te empuja hacia abajo y el techo hace daño); azul la devuelve. Los portales naranja y celeste cambian la velocidad.
+   - **Cabeza** (partes 3 a 5): inclínala, o usa las flechas izquierda y derecha, para moverte a los lados. En la parte 4 las ráfagas de viento te empujan.
+   - **Jefe** (parte 5): aparece a los 12 segundos y tiene 10 puntos de vida. Derrotarlo suma 50 puntos. Si pierdes todos los corazones, conserva el daño recibido.
+5. Si la cámara no ve la mano, el juego y el cronómetro se pausan.
+6. Al terminar se muestran los puntos, las veces sin corazones y si venciste al jefe. Tras 3 segundos, un pellizco vuelve al inicio.
+
+Esc cierra el juego. El diseño de cada parte se edita en `parts.py` y los valores generales en `constants.py`.
 
 | Archivo | Responsable | Función |
 | --- | --- | --- |
@@ -25,13 +36,28 @@ Esc cierra el juego. La dificultad y los tiempos se ajustan en `constants.py`.
 | `calibrar.py` | A | Ventana para calibrar el pellizco y probar cámaras |
 | `models/hand_landmarker.task` | A | Modelo de MediaPipe |
 | `game.py` | B | Estados, mensajes y bucle principal |
-| `bird.py`, `pipe.py` | B | Física, tuberías y colisiones |
+| `bird.py`, `obstacles.py` | B | Física, gravedad, obstáculos y portales |
+| `parts.py`, `course.py` | B | Diseño de las cinco partes y su recorrido |
+| `boss.py`, `effects.py` | B | Jefe, viento, destellos y partículas |
 | `objects.py`, `inventory.py` | B | Objetos, enemigos, balas, corazones y escudo |
 | `session.py` | B | Cronómetro, niveles y puntaje |
-| `background.py` | B | Fondo con desplazamiento horizontal |
+| `background.py` | B | Fondos neón de cada parte |
 | `main.py`, `constants.py` | Ambos | Arranque y valores compartidos |
 
 Modo sin cámara, solo con la barra espaciadora: `main.py --sin-camara`.
+
+## Pendiente de visión: la cabeza (Desarrollador A)
+
+El juego ya lee un dato opcional de `GestureState`. Basta con agregarlo en `gesture.py`:
+
+```python
+head_tilt: float | None = None  # -1.0 (izquierda) a 1.0 (derecha), en vista espejo
+```
+
+- `0` es la cabeza recta. El juego ignora valores entre -0.15 y 0.15.
+- `None` significa «sin dato»: no hay movimiento lateral ni viento, y todas las partes se pueden jugar solo aleteando.
+- La demo del profesor lo calcula con Face Landmarker, puntos 10 (frente) y 152 (mentón): `max(-1, min(1, (ángulo - 90) / 20))`. Necesita el modelo `face_landmarker.task`.
+- Hay que comprobar el rendimiento con los dos modelos a la vez, sobre todo con Camo.
 
 ## Instalación en Windows 11
 
@@ -105,7 +131,7 @@ Instala pytest una vez: `.\.venv\Scripts\python.exe -m pip install pytest`.
 | Nivel | Archivo | Qué prueba | Cámara |
 | --- | --- | --- | --- |
 | 1. Unitarias | `tests/test_gesture.py` | Medida del pellizco, umbrales, mano ausente, límite de 500 ms | No (simulada) |
-| 1. Unitarias | `tests/test_world.py`, `tests/test_session.py`, `tests/test_game.py`, `tests/test_objects.py` | Física, colisiones, puntaje, cronómetro, niveles, estados y pausa | No (simulada) |
+| 1. Unitarias | `tests/test_world.py`, `tests/test_session.py`, `tests/test_game.py`, `tests/test_objects.py`, `tests/test_parts.py`, `tests/test_head_and_boss.py`, `tests/test_visuals.py` | Física, colisiones, puntaje, cronómetro, niveles, estados y pausa | No (simulada) |
 | 2. Con video | `tests/test_videos.py` | El modelo real de MediaPipe sobre videos con aleteos conocidos | No (video grabado) |
 | 3. Manuales | `calibrar.py --prueba ...` | Prueba en vivo con distintas cámaras y luces | Sí |
 

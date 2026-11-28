@@ -24,6 +24,7 @@ from constants import (BIRD_MAX_X, BIRD_MIN_X, BIRD_RADIUS, BIRD_RETURN_SPEED,
                        READY_SECONDS, RESPAWN_SECONDS, RESTART_DELAY_SECONDS,
                        SCREEN_HEIGHT, SCREEN_WIDTH)
 from course import Course
+from effects import Effects
 from inventory import Inventory
 from objects import ObjectField, draw_heart
 from obstacles import Meteor, Pillar, Portal, Saw
@@ -61,6 +62,7 @@ class Game:
         self.camera_tilt = None  # inclinación de la cabeza; None = sin dato
         self.preview = None
         self.background = Background()
+        self.effects = Effects()
         self.reset()
 
     # --- cambios de estado ---
@@ -104,6 +106,7 @@ class Game:
 
     def _knock_out(self):
         self.boss.enter()  # conserva el daño y vuelve a entrar
+        self.effects.flash((255, 20, 50))
         self.session.add_crash()
         self.session.add_points(-min(KNOCKOUT_PENALTY, self.session.score))
         self.inventory.refill()
@@ -116,6 +119,8 @@ class Game:
         if self.inventory.shielded or self.invulnerable > 0:
             return False
         self.inventory.hearts -= 1
+        self.effects.flash((255, 40, 60))
+        self.effects.burst(self.bird.x, self.bird.y, (255, 90, 90))
         if self.inventory.hearts <= 0:
             self._knock_out()
         else:
@@ -195,6 +200,10 @@ class Game:
             if boss and boss.touches(bullet.x, bullet.y, bullet.radius):
                 self.objects.bullets.remove(bullet)
                 boss.hit()
+                self.effects.burst(bullet.x, bullet.y, (255, 200, 60))
+                if boss.defeated:
+                    self.effects.flash((255, 220, 90))
+                    self.effects.burst(boss.x, boss.y, (255, 40, 90), count=90)
                 if boss.defeated:
                     self.session.add_points(BOSS_POINTS)
                     self.active_boss = boss = None
@@ -205,6 +214,7 @@ class Game:
         if self.paused:
             return
         self.state_time += dt
+        self.effects.update(dt)
 
         if self.state is State.START:
             if flap or enter:
@@ -273,6 +283,7 @@ class Game:
         self._reset_world()  # limpia obstáculos y devuelve la gravedad normal
         self.bird.x, self.bird.y, self.bird.speed = x, y, speed
         self.invulnerable = INVULNERABLE_SECONDS
+        self.effects.flash(PARTS[number - 1].accent)
 
     def _spawn(self, step):
         args = dict(step.args)
@@ -292,6 +303,8 @@ class Game:
             self.obstacles.append(Portal(SCREEN_WIDTH, step.kind, args["value"]))
 
     def _use_portal(self, portal):
+        self.effects.flash(portal.color())
+        self.effects.burst(self.bird.x, self.bird.y, portal.color())
         if portal.kind == "speed":
             self.speed_factor = portal.value
         else:
@@ -315,7 +328,11 @@ class Game:
         while dt > 0:
             step = min(dt, MAX_STEP)
             self.objects.update(step, speed)
+            targets = list(self.objects.enemies)
             defeated = self.objects.resolve_bullets(solids)
+            for enemy in targets:
+                if defeated and enemy not in self.objects.enemies and enemy.x + enemy.radius > 0:
+                    self.effects.burst(enemy.x, enemy.y, (200, 90, 230))
             self.session.add_points(defeated * ENEMY_POINTS)
             self._hit_boss()
             dt -= step
@@ -324,6 +341,7 @@ class Game:
         for item in list(self.objects.items):
             if item.touches(self.bird.x, self.bird.y, BIRD_RADIUS):
                 self.inventory.collect(item.kind)
+                self.effects.burst(item.x, item.y, item.COLORS[item.kind], count=10)
                 self.objects.items.remove(item)
 
     def _check_collisions(self):
@@ -355,19 +373,21 @@ class Game:
 
     # --- dibujo ---
     def render(self):
-        self.background.render(self.screen)
+        number = self.part_number
+        self.background.render(self.screen, number)
         for obstacle in self.obstacles:
-            obstacle.render(self.screen)
+            obstacle.render(self.screen, PARTS[number - 1].accent)
         self.objects.render(self.screen)
         if self.active_boss is not None:
             self.active_boss.render(self.screen)
-        self.background.render_ground(self.screen)
+        self.background.render_ground(self.screen, number, self.bird.direction < 0)
         # El pájaro parpadea mientras es inmune.
         if self.invulnerable <= 0 or int(self.invulnerable * 10) % 2 == 0:
             self.bird.render(self.screen)
         if self.inventory.shielded:
             pygame.draw.circle(self.screen, (60, 110, 220),
                                (round(self.bird.x), round(self.bird.y)), BIRD_RADIUS + 12, 4)
+        self.effects.render(self.screen)
         self._render_preview()
         self._render_hud()
         self._render_part_info()
