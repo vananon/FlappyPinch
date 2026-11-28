@@ -96,10 +96,11 @@ class ObjectField:
     def spawn_bullet(self, x: float, y: float):
         self.bullets.append(Bullet(x, y))
 
-    def has_target(self, x: float, y: float) -> bool:
-        """True si hay un enemigo visible, adelante y casi a la misma altura."""
-        return any(x < enemy.x < SCREEN_WIDTH and abs(enemy.y - y) <= AIM_TOLERANCE
-                   for enemy in self.enemies)
+    def has_target(self, x: float, y: float, boss=None) -> bool:
+        """True si hay un enemigo o el jefe visible, adelante y casi a la misma altura."""
+        targets = self.enemies + ([boss] if boss is not None else [])
+        return any(x < t.x < SCREEN_WIDTH and abs(t.y - y) <= AIM_TOLERANCE
+                   for t in targets)
 
     def update(self, dt: float, speed: float):
         for item in self.items:

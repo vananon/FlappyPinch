@@ -28,6 +28,24 @@ METEOR_EXTRA_SPEED = 90
 METEOR_FALL_SPEED = 25
 PORTAL_GRACE_SECONDS = 1.0  # inmunidad para adaptarse tras un portal de gravedad
 
+# Cabeza y viento
+BIRD_MIN_X = 110
+BIRD_MAX_X = 430
+HEAD_SPEED = 240            # px/s con la cabeza totalmente inclinada
+HEAD_DEADZONE = 0.15        # inclinaciones menores se ignoran
+BIRD_RETURN_SPEED = 160     # px/s para volver al centro sin control de cabeza
+WIND_PUSH = 90              # px/s
+WIND_CALM_SECONDS = 3
+WIND_GUST_SECONDS = 3
+
+# Jefe final
+BOSS_HP = 10
+BOSS_RADIUS = 55
+BOSS_X = 680
+BOSS_ARRIVAL_SECONDS = 12   # dentro de la parte 5, tras recoger munición
+BOSS_INTERVALS = (2.6, 2.2, 1.9)  # segundos entre ataques, por fase
+BOSS_POINTS = 50
+
 # Partes
 SESSION_SECONDS = 300
 PART_SECONDS = 60

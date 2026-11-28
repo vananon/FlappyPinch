@@ -12,7 +12,12 @@ import pygame
 
 from background import Background
 from bird import Bird
-from constants import (BIRD_RADIUS, ENEMY_POINTS, FLAP_SPEED, GROUND_Y,
+from boss import Boss, wind_direction
+from constants import (BIRD_MAX_X, BIRD_MIN_X, BIRD_RADIUS, BIRD_RETURN_SPEED,
+                       BIRD_X, BOSS_ARRIVAL_SECONDS, BOSS_HP, BOSS_POINTS,
+                       HEAD_DEADZONE, HEAD_SPEED, INTRO_SECONDS, PART_SECONDS,
+                       REST_SECONDS,
+                       WIND_PUSH, ENEMY_POINTS, FLAP_SPEED, GROUND_Y,
                        HIT_INVULNERABLE_SECONDS, INVULNERABLE_SECONDS,
                        KNOCKOUT_PENALTY, MAX_HEARTS, PART_COUNT,
                        PORTAL_GRACE_SECONDS, PRACTICE_FLAPS, PREVIEW_SIZE,
@@ -53,6 +58,7 @@ class Game:
         self.running = True
 
         self.hand_visible = controller is None
+        self.camera_tilt = None  # inclinación de la cabeza; None = sin dato
         self.preview = None
         self.background = Background()
         self.reset()
@@ -67,10 +73,13 @@ class Game:
         self.obstacles = []
         self.objects = ObjectField()
         self.speed_factor = 1.0
+        self.active_boss = None
+        self.wind = 0
 
     def _new_course(self):
         self.course = Course()
         self.part_number = 1
+        self.boss = Boss()
 
     def reset(self):
         self.session = Session()
@@ -94,6 +103,7 @@ class Game:
         self._enter(State.PLAYING)
 
     def _knock_out(self):
+        self.boss.enter()  # conserva el daño y vuelve a entrar
         self.session.add_crash()
         self.session.add_points(-min(KNOCKOUT_PENALTY, self.session.score))
         self.inventory.refill()
@@ -140,7 +150,54 @@ class Game:
                 flap = flap or state.flap
                 self.hand_visible = state.hand_visible
                 self.preview = state.preview
+                # Opcional: la visión todavía puede no informar la cabeza.
+                self.camera_tilt = getattr(state, "head_tilt", None)
         return flap, enter
+
+    def _keyboard_tilt(self) -> int:
+        keys = pygame.key.get_pressed()
+        return int(keys[pygame.K_RIGHT]) - int(keys[pygame.K_LEFT])
+
+    @property
+    def head_available(self) -> bool:
+        """Hay cómo moverse a los lados: teclado, o la cámara informa la cabeza."""
+        if self.controller is None or not self.controller.camera_available:
+            return True
+        return self.camera_tilt is not None
+
+    def _move_sideways(self, dt, part):
+        self.wind = 0
+        tilt = self._keyboard_tilt() or self.camera_tilt or 0.0
+        if abs(tilt) < HEAD_DEADZONE:
+            tilt = 0.0
+        if part.head and self.head_available:
+            if part.wind:
+                self.wind = wind_direction(self.session.time_in_level)
+            move = max(-1.0, min(1.0, tilt)) * HEAD_SPEED + self.wind * WIND_PUSH
+            self.bird.x += move * dt
+        else:
+            back = BIRD_RETURN_SPEED * dt
+            self.bird.x += max(-back, min(back, BIRD_X - self.bird.x))
+        self.bird.x = max(BIRD_MIN_X, min(BIRD_MAX_X, self.bird.x))
+
+    # --- jefe ---
+    def _update_boss(self, dt, part):
+        fighting = (part.boss and not self.boss.defeated
+                    and BOSS_ARRIVAL_SECONDS <= self.session.time_in_level
+                    < PART_SECONDS - REST_SECONDS)
+        self.active_boss = self.boss if fighting else None
+        if fighting:
+            self.obstacles.extend(self.boss.update(dt, self.bird.y))
+
+    def _hit_boss(self):
+        boss = self.active_boss
+        for bullet in list(self.objects.bullets):
+            if boss and boss.touches(bullet.x, bullet.y, bullet.radius):
+                self.objects.bullets.remove(bullet)
+                boss.hit()
+                if boss.defeated:
+                    self.session.add_points(BOSS_POINTS)
+                    self.active_boss = boss = None
 
     # --- lógica ---
     def update(self, dt: float):
@@ -191,11 +248,14 @@ class Game:
             self.bird.flap()
             # El mismo aleteo lanza una bala si hay un enemigo a tiro (una a la vez).
             if (not self.objects.bullets
-                    and self.objects.has_target(self.bird.x, self.bird.y)
+                    and self.objects.has_target(self.bird.x, self.bird.y, self.active_boss)
                     and self.inventory.use_ammo()):
                 self.objects.spawn_bullet(self.bird.x + BIRD_RADIUS, self.bird.y)
+        part = PARTS[self.part_number - 1]
         self.bird.update(dt)
+        self._move_sideways(dt, part)
         self.background.update(dt, speed)
+        self._update_boss(dt, part)
         self._update_world(dt, speed)
 
         self.invulnerable = max(0.0, self.invulnerable - dt)
@@ -209,9 +269,9 @@ class Game:
 
     def _change_part(self, number: int):
         self.part_number = number
-        y, speed = self.bird.y, self.bird.speed
+        x, y, speed = self.bird.x, self.bird.y, self.bird.speed
         self._reset_world()  # limpia obstáculos y devuelve la gravedad normal
-        self.bird.y, self.bird.speed = y, speed
+        self.bird.x, self.bird.y, self.bird.speed = x, y, speed
         self.invulnerable = INVULNERABLE_SECONDS
 
     def _spawn(self, step):
@@ -257,6 +317,7 @@ class Game:
             self.objects.update(step, speed)
             defeated = self.objects.resolve_bullets(solids)
             self.session.add_points(defeated * ENEMY_POINTS)
+            self._hit_boss()
             dt -= step
 
     def _collect_items(self):
@@ -298,15 +359,18 @@ class Game:
         for obstacle in self.obstacles:
             obstacle.render(self.screen)
         self.objects.render(self.screen)
+        if self.active_boss is not None:
+            self.active_boss.render(self.screen)
         self.background.render_ground(self.screen)
         # El pájaro parpadea mientras es inmune.
         if self.invulnerable <= 0 or int(self.invulnerable * 10) % 2 == 0:
             self.bird.render(self.screen)
         if self.inventory.shielded:
             pygame.draw.circle(self.screen, (60, 110, 220),
-                               (self.bird.x, round(self.bird.y)), BIRD_RADIUS + 12, 4)
+                               (round(self.bird.x), round(self.bird.y)), BIRD_RADIUS + 12, 4)
         self._render_preview()
         self._render_hud()
+        self._render_part_info()
         self._render_message()
         pygame.display.flip()
 
@@ -350,6 +414,30 @@ class Game:
             status = "Pellizca con pulgar e índice para aletear"
         self._text(status, self.font, center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT - 22))
 
+    def _render_part_info(self):
+        """Aviso al entrar a la parte, viento y vida del jefe."""
+        part = PARTS[self.part_number - 1]
+        center = SCREEN_WIDTH // 2
+        if self.state is State.PLAYING and self.session.time_in_level < INTRO_SECONDS:
+            hint = part.hint
+            if part.head and not self.head_available:
+                hint = "Esquiva aleteando"
+            self._text(f"PARTE {self.part_number}: {part.name}", self.big_font,
+                       center=(center, 215), color=part.accent)
+            self._text(hint, self.font, center=(center, 260))
+        if self.wind:
+            arrow = ">>>" if self.wind > 0 else "<<<"
+            self._text(f"VIENTO {arrow}  compensa con la cabeza", self.font,
+                       center=(center, 505))
+        if self.active_boss is not None:
+            bar = pygame.Rect(center - 120, 14, 240, 18)
+            pygame.draw.rect(self.screen, (40, 10, 18), bar)
+            fill = bar.width * self.active_boss.hp // BOSS_HP
+            pygame.draw.rect(self.screen, (255, 40, 90), (bar.x, bar.y, fill, bar.height))
+            pygame.draw.rect(self.screen, "white", bar, 2)
+            self._text(f"NÚCLEO - fase {self.active_boss.phase}", self.font,
+                       center=(center, 48))
+
     def _message_lines(self):
         """(título, [detalles]) del mensaje central, o None si no corresponde."""
         if self.paused:
@@ -370,7 +458,8 @@ class Game:
                                        f"Vuelves con {MAX_HEARTS} corazones"]
         if self.state is State.FINISHED:
             details = [f"Puntos: {self.session.score}",
-                       f"Veces sin corazones: {self.session.crashes}"]
+                       f"Veces sin corazones: {self.session.crashes}",
+                       "¡Jefe derrotado!" if self.boss.defeated else "El jefe sigue en pie"]
             if self.state_time >= RESTART_DELAY_SECONDS:
                 details.append("Pellizca para volver a jugar")
             return "¡TIEMPO!", details
