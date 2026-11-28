@@ -1,7 +1,7 @@
 """Sesión de 5 minutos: cronómetro, niveles y puntaje acumulado."""
 import math
 
-from constants import LEVEL_SECONDS, LEVELS, SESSION_SECONDS
+from constants import PART_COUNT, PART_SECONDS, SESSION_SECONDS
 
 
 class Session:
@@ -23,8 +23,12 @@ class Session:
 
     @property
     def level(self) -> int:
-        """Nivel actual, de 1 a len(LEVELS)."""
-        return min(int(self.elapsed // LEVEL_SECONDS) + 1, len(LEVELS))
+        """Parte actual, de 1 a PART_COUNT."""
+        return min(int(self.elapsed // PART_SECONDS) + 1, PART_COUNT)
+
+    @property
+    def time_in_level(self) -> float:
+        return self.elapsed - (self.level - 1) * PART_SECONDS
 
     @property
     def clock_text(self) -> str:

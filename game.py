@@ -14,12 +14,15 @@ from background import Background
 from bird import Bird
 from constants import (BIRD_RADIUS, ENEMY_POINTS, FLAP_SPEED, GROUND_Y,
                        HIT_INVULNERABLE_SECONDS, INVULNERABLE_SECONDS,
-                       KNOCKOUT_PENALTY, LEVELS, MAX_HEARTS, PRACTICE_FLAPS,
-                       PREVIEW_SIZE, READY_SECONDS, RESPAWN_SECONDS,
-                       RESTART_DELAY_SECONDS, SCREEN_HEIGHT, SCREEN_WIDTH)
+                       KNOCKOUT_PENALTY, MAX_HEARTS, PART_COUNT,
+                       PORTAL_GRACE_SECONDS, PRACTICE_FLAPS, PREVIEW_SIZE,
+                       READY_SECONDS, RESPAWN_SECONDS, RESTART_DELAY_SECONDS,
+                       SCREEN_HEIGHT, SCREEN_WIDTH)
+from course import Course
 from inventory import Inventory
 from objects import ObjectField, draw_heart
-from pipe import PipeField
+from obstacles import Meteor, Pillar, Portal, Saw
+from parts import PARTS
 from session import Session
 
 
@@ -61,14 +64,20 @@ class Game:
 
     def _reset_world(self):
         self.bird = Bird(START_Y)
-        self.field = PipeField()
+        self.obstacles = []
         self.objects = ObjectField()
+        self.speed_factor = 1.0
+
+    def _new_course(self):
+        self.course = Course()
+        self.part_number = 1
 
     def reset(self):
         self.session = Session()
         self.inventory = Inventory()
         self.practice_flaps = 0
         self.invulnerable = 0.0
+        self._new_course()
         self._reset_world()
         self._enter(State.START)
 
@@ -76,6 +85,7 @@ class Game:
         self.session = Session()
         self.inventory = Inventory()
         self.invulnerable = 0.0
+        self._new_course()
         self._reset_world()
         self._enter(State.READY)
 
@@ -165,7 +175,7 @@ class Game:
             self.bird.flap()
             self.practice_flaps += 1
         self.bird.update(dt)
-        self.background.update(dt, LEVELS[0].speed)
+        self.background.update(dt, PARTS[0].speed)
         if enter or self.practice_flaps >= PRACTICE_FLAPS:
             self.start_session()
 
@@ -174,7 +184,9 @@ class Game:
         if self.session.finished:
             self._enter(State.FINISHED)
             return
-        level = LEVELS[self.session.level - 1]
+        if self.session.level != self.part_number:
+            self._change_part(self.session.level)
+        speed = PARTS[self.part_number - 1].speed * self.speed_factor
         if flap:
             self.bird.flap()
             # El mismo aleteo lanza una bala si hay un enemigo a tiro (una a la vez).
@@ -183,8 +195,8 @@ class Game:
                     and self.inventory.use_ammo()):
                 self.objects.spawn_bullet(self.bird.x + BIRD_RADIUS, self.bird.y)
         self.bird.update(dt)
-        self.background.update(dt, level.speed)
-        self._update_world(dt, level)
+        self.background.update(dt, speed)
+        self._update_world(dt, speed)
 
         self.invulnerable = max(0.0, self.invulnerable - dt)
         was_shielded = self.inventory.shielded
@@ -195,16 +207,55 @@ class Game:
         self._collect_items()
         self._check_collisions()
 
-    def _update_world(self, dt, level):
-        last_pipe = self.field.pipes[-1] if self.field.pipes else None
-        self.session.add_points(self.field.update(dt, level, self.bird.x))
-        if self.field.pipes and self.field.pipes[-1] is not last_pipe:
-            self.objects.on_new_pipe(self.field.pipes[-1], level)
+    def _change_part(self, number: int):
+        self.part_number = number
+        y, speed = self.bird.y, self.bird.speed
+        self._reset_world()  # limpia obstáculos y devuelve la gravedad normal
+        self.bird.y, self.bird.speed = y, speed
+        self.invulnerable = INVULNERABLE_SECONDS
 
+    def _spawn(self, step):
+        args = dict(step.args)
+        if step.kind == "pillar":
+            self.obstacles.append(Pillar(SCREEN_WIDTH, args["y"], args["gap"],
+                                         args["amp"], args["period"]))
+        elif step.kind == "saw":
+            self.obstacles.append(Saw(SCREEN_WIDTH + Saw.radius, args["y"],
+                                      args["amp"], args["period"]))
+        elif step.kind == "meteor":
+            self.obstacles.append(Meteor(SCREEN_WIDTH + Meteor.radius, args["y"]))
+        elif step.kind == "enemy":
+            self.objects.spawn_enemy(args["y"])
+        elif step.kind == "item":
+            self.objects.spawn_item(args["name"], args["y"])
+        else:
+            self.obstacles.append(Portal(SCREEN_WIDTH, step.kind, args["value"]))
+
+    def _use_portal(self, portal):
+        if portal.kind == "speed":
+            self.speed_factor = portal.value
+        else:
+            self.bird.set_gravity(portal.value)
+            self.invulnerable = max(self.invulnerable, PORTAL_GRACE_SECONDS)
+
+    def _update_world(self, dt, speed):
+        for step in self.course.update(dt, self.part_number,
+                                       self.session.time_in_level, speed):
+            self._spawn(step)
+
+        for obstacle in self.obstacles:
+            obstacle.update(dt, speed)
+            if obstacle.pass_by(self.bird.x):
+                self.session.add_points(1)
+            if isinstance(obstacle, Portal) and obstacle.trigger(self.bird.x):
+                self._use_portal(obstacle)
+        self.obstacles = [o for o in self.obstacles if not o.offscreen]
+
+        solids = [o for o in self.obstacles if isinstance(o, (Pillar, Saw))]
         while dt > 0:
             step = min(dt, MAX_STEP)
-            self.objects.update(step, self.session.level)
-            defeated = self.objects.resolve_bullets(self.field.pipes)
+            self.objects.update(step, speed)
+            defeated = self.objects.resolve_bullets(solids)
             self.session.add_points(defeated * ENEMY_POINTS)
             dt -= step
 
@@ -225,17 +276,27 @@ class Game:
             if self.state is not State.PLAYING:
                 return
 
-        if self.bird.on_ground:
+        if self.bird.on_danger_edge:
             if self._take_hit() and self.state is State.PLAYING:
-                self.bird.speed = FLAP_SPEED  # rebote
-        elif any(p.collides(self.bird.x, self.bird.y, BIRD_RADIUS)
-                 for p in self.field.pipes):
-            self._take_hit()
+                self.bird.speed = FLAP_SPEED * self.bird.direction  # rebote
+            if self.state is not State.PLAYING:
+                return
+
+        for obstacle in list(self.obstacles):
+            if not obstacle.collides(self.bird.x, self.bird.y, BIRD_RADIUS):
+                continue
+            hurt = self._take_hit()
+            if self.state is not State.PLAYING:
+                return
+            # Un meteorito se destruye al chocar, con daño o contra el escudo.
+            if isinstance(obstacle, Meteor) and (hurt or self.inventory.shielded):
+                self.obstacles.remove(obstacle)
 
     # --- dibujo ---
     def render(self):
         self.background.render(self.screen)
-        self.field.render(self.screen)
+        for obstacle in self.obstacles:
+            obstacle.render(self.screen)
         self.objects.render(self.screen)
         self.background.render_ground(self.screen)
         # El pájaro parpadea mientras es inmune.
@@ -271,7 +332,7 @@ class Game:
     def _render_hud(self):
         if self.state in (State.READY, State.PLAYING, State.RESPAWN):
             self._text(f"Tiempo {self.session.clock_text}", self.font, topleft=(14, 12))
-            self._text(f"Nivel {self.session.level}/{len(LEVELS)}", self.font, topleft=(14, 40))
+            self._text(f"Parte {self.session.level}/{PART_COUNT}", self.font, topleft=(14, 40))
             self._text(f"Puntos {self.session.score}", self.font, topleft=(14, 68))
             for i in range(MAX_HEARTS):
                 color = (230, 40, 70) if i < self.inventory.hearts else (70, 85, 95)

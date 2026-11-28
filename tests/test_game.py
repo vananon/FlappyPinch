@@ -10,7 +10,7 @@ from constants import (INVULNERABLE_SECONDS, PRACTICE_FLAPS, READY_SECONDS,
                        RESPAWN_SECONDS, RESTART_DELAY_SECONDS, SESSION_SECONDS)
 from game import Game, State
 from gesture import GestureState
-from pipe import Pipe
+from obstacles import Pillar
 
 
 class FakeController:
@@ -105,12 +105,12 @@ def test_pipe_crash_respawns_and_keeps_score(keyboard):
     game.invulnerable = 0
     game.inventory.hearts = 1
     game.session.add_points(13)
-    game.field.pipes = [Pipe(x=game.bird.x - 10, gap_y=100, gap=100)]
+    game.obstacles = [Pillar(x=game.bird.x - 10, gap_y=100, gap=100)]
     game.bird.y = 400
     game.update(1 / 60)
     assert game.state is State.RESPAWN
     assert game.session.score == 3 and game.session.crashes == 1
-    assert game.field.pipes == []
+    assert game.obstacles == []
     game.update(RESPAWN_SECONDS)
     assert game.state is State.PLAYING
     assert game.invulnerable == INVULNERABLE_SECONDS

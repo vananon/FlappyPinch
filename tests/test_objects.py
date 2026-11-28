@@ -1,20 +1,19 @@
 """Pruebas de corazones, munición, escudo, objetos y enemigos."""
 import os
-import random
 
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 
 import pygame
 import pytest
 
-from constants import (AIM_TOLERANCE, AMMO_PICKUP, ENEMY_INTERVALS, ENEMY_POINTS, GROUND_Y,
-                       HIT_INVULNERABLE_SECONDS, KNOCKOUT_PENALTY, LEVELS,
-                       MAX_AMMO, MAX_HEARTS, READY_SECONDS, RESPAWN_SECONDS,
-                       SHIELD_SECONDS, START_AMMO)
+from constants import (AIM_TOLERANCE, AMMO_PICKUP, ENEMY_POINTS,
+                       HIT_INVULNERABLE_SECONDS, KNOCKOUT_PENALTY, MAX_AMMO,
+                       MAX_HEARTS, READY_SECONDS, RESPAWN_SECONDS, SHIELD_SECONDS,
+                       START_AMMO)
 from game import Game, State
 from inventory import Inventory
 from objects import Bullet, Enemy, Item, ItemKind, ObjectField
-from pipe import Pipe
+from obstacles import Meteor, Pillar, Portal
 
 
 # --- inventario ---
@@ -60,30 +59,8 @@ def test_throwing_spends_ammo_and_stops_at_zero():
 
 # --- objetos en el mundo ---
 
-def test_items_appear_between_pipes():
-    objects = ObjectField(random.Random(3))
-    pipe = Pipe(x=800, gap_y=300, gap=200)
-    for _ in range(200):
-        objects.on_new_pipe(pipe, LEVELS[0])
-    assert {item.kind for item in objects.items} == set(ItemKind)
-    assert len(objects.items) < 200  # no aparece uno en cada tubería
-    for item in objects.items:
-        assert pipe.x + pipe.width < item.x < pipe.x + LEVELS[0].spacing
-        assert item.y == pipe.gap_y
-
-
-def test_enemies_appear_on_a_timer_that_gets_shorter():
-    assert all(b < a for a, b in zip(ENEMY_INTERVALS, ENEMY_INTERVALS[1:]))
-    objects = ObjectField(random.Random(1))
-    objects.update(ENEMY_INTERVALS[0] - 0.1, level_number=1)
-    assert objects.enemies == []
-    objects.update(0.2, level_number=1)
-    assert len(objects.enemies) == 1
-    assert 0 < objects.enemies[0].y < GROUND_Y
-
-
 def test_bullet_destroys_an_enemy():
-    objects = ObjectField(random.Random(1))
+    objects = ObjectField()
     objects.enemies = [Enemy(x=400, y=200)]
     objects.bullets = [Bullet(x=390, y=200)]
     assert objects.resolve_bullets(pipes=[]) == 1
@@ -91,8 +68,8 @@ def test_bullet_destroys_an_enemy():
 
 
 def test_pipes_block_bullets():
-    objects = ObjectField(random.Random(1))
-    pipe = Pipe(x=380, gap_y=450, gap=100)
+    objects = ObjectField()
+    pipe = Pillar(x=380, gap_y=450, gap=100)
     objects.enemies = [Enemy(x=600, y=200)]
     objects.bullets = [Bullet(x=400, y=200)]
     assert objects.resolve_bullets(pipes=[pipe]) == 0
@@ -100,11 +77,11 @@ def test_pipes_block_bullets():
 
 
 def test_offscreen_objects_are_removed():
-    objects = ObjectField(random.Random(1))
+    objects = ObjectField()
     objects.items = [Item(ItemKind.HEAL, x=1, y=200)]
     objects.enemies = [Enemy(x=1, y=200)]
     objects.bullets = [Bullet(x=799, y=200)]
-    objects.update(0.5, level_number=1)
+    objects.update(0.5, speed=160)
     assert (objects.items, objects.enemies, objects.bullets) == ([], [], [])
 
 
@@ -123,7 +100,7 @@ def game():
 
 def wall(game):
     """Tubería encima del pájaro cuyo hueco queda lejos de él."""
-    return Pipe(x=game.bird.x - 10, gap_y=100, gap=100)
+    return Pillar(x=game.bird.x - 10, gap_y=100, gap=100)
 
 
 def press_space(game):
@@ -132,7 +109,7 @@ def press_space(game):
 
 
 def test_pipe_hit_costs_one_heart_and_play_continues(game):
-    game.field.pipes = [wall(game)]
+    game.obstacles = [wall(game)]
     game.update(1 / 60)
     assert game.state is State.PLAYING
     assert game.inventory.hearts == MAX_HEARTS - 1
@@ -151,7 +128,7 @@ def test_ground_hit_costs_one_heart_and_bounces(game):
 def test_losing_all_hearts_respawns_with_full_health_and_a_penalty(game):
     game.inventory.hearts = 1
     game.session.score = KNOCKOUT_PENALTY + 4
-    game.field.pipes = [wall(game)]
+    game.obstacles = [wall(game)]
     game.update(1 / 60)
     assert game.state is State.RESPAWN
     assert game.session.crashes == 1 and game.session.score == 4
@@ -161,14 +138,14 @@ def test_losing_all_hearts_respawns_with_full_health_and_a_penalty(game):
 
 def test_penalty_never_makes_the_score_negative(game):
     game.inventory.hearts = 1
-    game.field.pipes = [wall(game)]
+    game.obstacles = [wall(game)]
     game.update(1 / 60)
     assert game.session.score == 0
 
 
 def test_shield_passes_through_pipes_and_ground(game):
     game.inventory.collect(ItemKind.SHIELD)
-    game.field.pipes = [wall(game)]
+    game.obstacles = [wall(game)]
     game.update(1 / 60)
     game.bird.y = 10_000
     game.update(1 / 60)
@@ -177,7 +154,7 @@ def test_shield_passes_through_pipes_and_ground(game):
 
 def test_expiring_shield_leaves_a_grace_period_inside_a_pipe(game):
     game.inventory.shield = 0.01
-    game.field.pipes = [wall(game)]
+    game.obstacles = [wall(game)]
     game.update(1 / 30)
     assert not game.inventory.shielded
     assert game.inventory.hearts == MAX_HEARTS
@@ -257,3 +234,45 @@ def test_renders_every_object(game):
     game.objects.enemies = [Enemy(x=600, y=300)]
     game.objects.bullets = [Bullet(x=400, y=300)]
     game.render()
+
+
+def test_meteor_hit_costs_a_heart_and_breaks_the_meteor(game):
+    game.obstacles = [Meteor(x=game.bird.x, y=game.bird.y)]
+    game.update(1 / 60)
+    assert game.inventory.hearts == MAX_HEARTS - 1 and game.obstacles == []
+
+
+def test_gravity_portal_inverts_the_bird_with_a_grace_period(game):
+    game.obstacles = [Portal(game.bird.x + 1, "gravity", -1)]
+    game.update(1 / 60)
+    assert game.bird.direction == -1 and game.invulnerable > 0
+    assert game.inventory.hearts == MAX_HEARTS
+
+
+def test_ceiling_hurts_with_inverted_gravity(game):
+    game.bird.set_gravity(-1)
+    game.bird.y = -100
+    game.update(1 / 60)
+    assert game.inventory.hearts == MAX_HEARTS - 1 and game.bird.speed > 0
+
+
+def test_speed_portal_changes_the_scroll_speed(game):
+    game.obstacles = [Portal(game.bird.x + 1, "speed", 1.2)]
+    game.update(1 / 60)
+    assert game.speed_factor == 1.2
+
+
+def test_new_part_clears_the_screen_and_restores_gravity(game):
+    game.bird.set_gravity(-1)
+    game.speed_factor = 1.2
+    game.obstacles = [wall(game)]
+    game.session.elapsed = 59.99
+    game.update(1 / 30)
+    assert game.part_number == 2 and game.obstacles == []
+    assert game.bird.direction == 1 and game.speed_factor == 1.0
+
+
+def test_passing_an_obstacle_scores_a_point(game):
+    game.obstacles = [Pillar(x=game.bird.x - 79, gap_y=game.bird.y, gap=300)]
+    game.update(1 / 30)
+    assert game.session.score == 1

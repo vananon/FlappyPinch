@@ -1,5 +1,4 @@
 from pathlib import Path
-from typing import NamedTuple
 
 SCREEN_WIDTH = 800
 SCREEN_HEIGHT = 600
@@ -20,26 +19,21 @@ BIRD_X = 220
 BIRD_RADIUS = 18
 GRAVITY = 1100            # px/s²
 FLAP_SPEED = -380         # px/s
-PIPE_WIDTH = 80
-PIPE_MARGIN = 50          # alto mínimo de cada tramo de tubería
 
+# Obstáculos
+PILLAR_WIDTH = 80
+SAW_RADIUS = 34
+METEOR_RADIUS = 22
+METEOR_EXTRA_SPEED = 90
+METEOR_FALL_SPEED = 25
+PORTAL_GRACE_SECONDS = 1.0  # inmunidad para adaptarse tras un portal de gravedad
 
-class Level(NamedTuple):
-    speed: float    # px/s
-    gap: int        # hueco vertical entre tuberías
-    spacing: int    # distancia horizontal entre tuberías
-
-
-LEVELS = (
-    Level(160, 230, 360),
-    Level(185, 215, 345),
-    Level(210, 200, 330),
-    Level(235, 185, 320),
-    Level(260, 170, 310),
-)
-
+# Partes
 SESSION_SECONDS = 300
-LEVEL_SECONDS = 60
+PART_SECONDS = 60
+PART_COUNT = 5
+INTRO_SECONDS = 5           # aviso al entrar, sin obstáculos
+REST_SECONDS = 9            # final de parte: solo objetos
 PRACTICE_FLAPS = 5
 READY_SECONDS = 3
 RESPAWN_SECONDS = 2
@@ -55,10 +49,7 @@ START_AMMO = 3
 AMMO_PICKUP = 3
 MAX_AMMO = 9
 SHIELD_SECONDS = 6
-ITEM_CHANCE = 0.45         # probabilidad de un objeto por cada tubería nueva
-ITEM_WEIGHTS = {"AMMO": 50, "HEAL": 25, "SHIELD": 25}
 ITEM_RADIUS = 16
-ENEMY_INTERVALS = (9.0, 8.0, 7.0, 6.0, 5.0)  # segundos entre enemigos, por nivel
 ENEMY_EXTRA_SPEED = 60     # px/s por encima de la velocidad del nivel
 ENEMY_RADIUS = 18
 ENEMY_POINTS = 2

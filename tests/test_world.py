@@ -1,9 +1,7 @@
-"""Pruebas del pájaro y las tuberías (lógica pura, sin pantalla)."""
-import random
-
+"""Pruebas del pájaro y los obstáculos (lógica pura, sin pantalla)."""
 from bird import Bird
-from constants import BIRD_RADIUS, FLAP_SPEED, GROUND_Y, LEVELS
-from pipe import Pipe, PipeField
+from constants import BIRD_RADIUS, FLAP_SPEED, GROUND_Y
+from obstacles import Meteor, Pillar, Portal, Saw
 
 
 def test_gravity_makes_the_bird_fall():
@@ -20,54 +18,92 @@ def test_flap_pushes_the_bird_up():
     assert bird.y < 300
 
 
-def test_ceiling_stops_the_bird_without_crashing():
+def test_ceiling_stops_the_bird_without_danger():
     bird = Bird(BIRD_RADIUS + 1)
     bird.flap()
     bird.update(0.1)
     assert bird.y == BIRD_RADIUS and bird.speed == 0
-    assert not bird.on_ground
+    assert not bird.on_danger_edge
 
 
-def test_bird_stops_on_the_ground():
+def test_ground_is_the_danger_edge():
     bird = Bird(GROUND_Y - BIRD_RADIUS - 1)
     bird.update(0.5)
     assert bird.y == GROUND_Y - BIRD_RADIUS
-    assert bird.on_ground
+    assert bird.on_danger_edge
 
 
-def test_pipe_collides_outside_the_gap_only():
-    pipe = Pipe(x=100, gap_y=300, gap=200)
-    x = 100 + pipe.width / 2
-    assert not pipe.collides(x, 300, BIRD_RADIUS)
-    assert pipe.collides(x, 100, BIRD_RADIUS)   # tubería superior
-    assert pipe.collides(x, 500, BIRD_RADIUS)   # tubería inferior
-    assert not pipe.collides(x + 300, 100, BIRD_RADIUS)  # lejos en horizontal
+def test_inverted_gravity_falls_up_and_flaps_down():
+    bird = Bird(300)
+    bird.set_gravity(-1)
+    bird.update(0.1)
+    assert bird.y < 300
+    bird.flap()
+    assert bird.speed == -FLAP_SPEED
 
 
-def test_each_passed_pipe_scores_once():
-    field = PipeField(random.Random(1))
-    field.pipes = [Pipe(x=200, gap_y=300, gap=200)]
-    assert field.update(0.0, LEVELS[0], bird_x=200) == 0
-    assert field.update(1.0, LEVELS[0], bird_x=200) == 1
-    assert field.update(0.1, LEVELS[0], bird_x=200) == 0
+def test_inverted_gravity_makes_the_ceiling_dangerous():
+    bird = Bird(BIRD_RADIUS + 1)
+    bird.set_gravity(-1)
+    bird.update(0.5)
+    assert bird.on_danger_edge
+    bird = Bird(GROUND_Y - BIRD_RADIUS - 1)
+    bird.set_gravity(-1)
+    bird.speed = 500
+    bird.update(0.1)
+    assert bird.y == GROUND_Y - BIRD_RADIUS and not bird.on_danger_edge
 
 
-def test_field_spawns_spaced_pipes_inside_the_play_area_and_drops_old_ones():
-    field = PipeField(random.Random(1))
-    level = LEVELS[0]
-    for _ in range(1200):
-        field.update(1 / 60, level, bird_x=0)
-        for pipe in field.pipes:
-            assert pipe.gap_y - pipe.gap / 2 > 0
-            assert pipe.gap_y + pipe.gap / 2 < GROUND_Y
-            assert pipe.x + pipe.width > 0
-        xs = [p.x for p in field.pipes]
-        assert all(b - a >= level.spacing - 1e-6 for a, b in zip(xs, xs[1:]))
-    assert field.pipes
+def test_pillar_collides_outside_the_gap_only():
+    pillar = Pillar(x=100, gap_y=300, gap=200)
+    x = 100 + pillar.width / 2
+    assert not pillar.collides(x, 300, BIRD_RADIUS)
+    assert pillar.collides(x, 100, BIRD_RADIUS)
+    assert pillar.collides(x, 500, BIRD_RADIUS)
+    assert not pillar.collides(x + 300, 100, BIRD_RADIUS)
 
 
-def test_five_levels_get_harder():
-    assert len(LEVELS) == 5
-    for easy, hard in zip(LEVELS, LEVELS[1:]):
-        assert hard.speed > easy.speed
-        assert hard.gap < easy.gap
+def test_moving_pillar_oscillates_around_its_center():
+    pillar = Pillar(x=700, gap_y=270, gap=220, amp=50, period=2)
+    seen = []
+    for _ in range(120):
+        pillar.update(1 / 60, speed=100)
+        seen.append(pillar.gap_y)
+    assert max(seen) > 310 and min(seen) < 230
+    assert all(220 <= y <= 320 for y in seen)
+    assert pillar.x < 700
+
+
+def test_saw_collides_as_a_circle_and_can_move():
+    saw = Saw(x=300, y=270, amp=60, period=2)
+    assert saw.collides(300, 270 + saw.radius, BIRD_RADIUS)
+    assert not saw.collides(300 + saw.radius + BIRD_RADIUS + 1, 270, BIRD_RADIUS)
+    saw.update(0.5, speed=0)
+    assert saw.y != 270
+
+
+def test_meteor_flies_faster_than_the_scenery():
+    meteor = Meteor(x=700, y=100)
+    meteor.update(1, speed=100)
+    assert meteor.x < 600 and meteor.y > 100
+
+
+def test_each_obstacle_scores_once_when_passed():
+    pillar = Pillar(x=200, gap_y=300, gap=200)
+    assert not pillar.pass_by(bird_x=200)
+    pillar.x = 50
+    assert pillar.pass_by(bird_x=200)
+    assert not pillar.pass_by(bird_x=200)
+
+
+def test_portal_triggers_once_when_it_reaches_the_bird():
+    portal = Portal(x=300, kind="gravity", value=-1)
+    assert not portal.trigger(bird_x=220)
+    portal.x = 215
+    assert portal.trigger(bird_x=220)
+    assert not portal.trigger(bird_x=220)
+
+
+def test_offscreen():
+    assert Saw(x=-100, y=100).offscreen
+    assert not Saw(x=10, y=100).offscreen

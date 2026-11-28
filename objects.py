@@ -1,13 +1,11 @@
 """Objetos recogibles, enemigos y balas."""
 import math
-import random
 from enum import Enum, auto
 
 import pygame
 
-from constants import (AIM_TOLERANCE, BULLET_RADIUS,BULLET_SPEED, ENEMY_EXTRA_SPEED,
-                       ENEMY_INTERVALS, ENEMY_RADIUS, GROUND_Y, ITEM_CHANCE,
-                       ITEM_RADIUS, ITEM_WEIGHTS, LEVELS, SCREEN_WIDTH, Level)
+from constants import (AIM_TOLERANCE, BULLET_RADIUS, BULLET_SPEED, ENEMY_EXTRA_SPEED,
+                       ENEMY_RADIUS, ITEM_RADIUS, SCREEN_WIDTH)
 
 
 class ItemKind(Enum):
@@ -84,22 +82,16 @@ class Bullet(Entity):
 
 
 class ObjectField:
-    def __init__(self, rng: random.Random | None = None):
-        self.rng = rng or random.Random()
+    def __init__(self):
         self.items: list[Item] = []
         self.enemies: list[Enemy] = []
         self.bullets: list[Bullet] = []
-        self.enemy_timer = 0.0
 
-    def on_new_pipe(self, pipe, level: Level):
-        """A veces deja un objeto a medio camino de la tubería siguiente."""
-        if self.rng.random() >= ITEM_CHANCE:
-            return
-        names = list(ITEM_WEIGHTS)
-        name = self.rng.choices(names, [ITEM_WEIGHTS[n] for n in names])[0]
-        x = pipe.x + pipe.width + (level.spacing - pipe.width) / 2
-        # A la altura del hueco anterior, para que sea alcanzable.
-        self.items.append(Item(ItemKind[name], x, pipe.gap_y))
+    def spawn_item(self, name: str, y: float):
+        self.items.append(Item(ItemKind[name], SCREEN_WIDTH + ITEM_RADIUS, y))
+
+    def spawn_enemy(self, y: float):
+        self.enemies.append(Enemy(SCREEN_WIDTH + ENEMY_RADIUS, y))
 
     def spawn_bullet(self, x: float, y: float):
         self.bullets.append(Bullet(x, y))
@@ -109,8 +101,7 @@ class ObjectField:
         return any(x < enemy.x < SCREEN_WIDTH and abs(enemy.y - y) <= AIM_TOLERANCE
                    for enemy in self.enemies)
 
-    def update(self, dt: float, level_number: int):
-        speed = LEVELS[level_number - 1].speed
+    def update(self, dt: float, speed: float):
         for item in self.items:
             item.x -= speed * dt
         for enemy in self.enemies:
@@ -120,12 +111,6 @@ class ObjectField:
         self.items = [i for i in self.items if i.x + i.radius > 0]
         self.enemies = [e for e in self.enemies if e.x + e.radius > 0]
         self.bullets = [b for b in self.bullets if b.x < SCREEN_WIDTH]
-
-        self.enemy_timer += dt
-        if self.enemy_timer >= ENEMY_INTERVALS[level_number - 1]:
-            self.enemy_timer = 0.0
-            y = self.rng.randint(60, GROUND_Y - 60)
-            self.enemies.append(Enemy(SCREEN_WIDTH + ENEMY_RADIUS, y))
 
     def resolve_bullets(self, pipes) -> int:
         """Aplica los impactos de las balas y devuelve los enemigos derrotados."""
