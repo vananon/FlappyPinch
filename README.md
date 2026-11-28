@@ -47,45 +47,22 @@ Esc cierra el juego. El diseño de cada parte se edita en `parts.py` y los valor
 
 Modo sin cámara, solo con la barra espaciadora: `main.py --sin-camara`.
 
-## Pendiente de visión: la cabeza (Desarrollador A)
+## Control con la cabeza
 
-La cabeza **solo apunta**: no mueve el pájaro. El pellizco sigue siendo el aleteo. El juego ya lee un dato opcional de `GestureState`; falta que `gesture.py` lo envíe.
+La cabeza **solo apunta**: no mueve el pájaro. El pellizco sigue siendo el aleteo.
 
-```python
-@dataclass
-class GestureState:
-    flap: bool
-    hand_visible: bool
-    preview: np.ndarray | None
-    head_tilt: float | None = None  # -1.0 (left) to 1.0 (right), mirrored view
-```
+`gesture.py` usa MediaPipe Face Landmarker (`models/face_landmarker.task`) sobre la misma imagen en espejo que recibe la mano. Calcula el ángulo entre el punto 10 (frente) y el 152 (mentón), en píxeles, y lo envía en `GestureState.head_tilt`:
 
 | `head_tilt` | Significado | El pico |
 | --- | --- | --- |
-| `-1.0` | Cabeza inclinada a la izquierda | Sube 55° |
+| `-1.0` | Cabeza inclinada 20° a la izquierda | Sube 55° |
 | `0.0` | Cabeza recta | Al frente |
-| `1.0` | Cabeza inclinada a la derecha | Baja 55° |
+| `1.0` | Cabeza inclinada 20° a la derecha | Baja 55° |
 | `None` | No se detecta el rostro | Vuelve al frente |
 
-El juego aplica la zona muerta (±0.15), el ángulo máximo y el suavizado. La visión solo envía el valor sin procesar.
+El juego aplica la zona muerta, el ángulo máximo y el suavizado. La vista previa muestra una línea celeste de la frente al mentón. La pausa depende solo de la mano. Para cambiar la sensibilidad, ajusta `HEAD_FULL_TILT_DEGREES` en `constants.py`.
 
-1. Recuperar el modelo de rostro, que está en el historial:
-   `git restore --source 8244e3a -- models/face_landmarker.task`
-2. Crear un Face Landmarker en modo VIDEO con `num_faces=1`, igual que en la demo del profesor.
-3. Usar la misma imagen RGB en espejo que recibe la mano, con marcas de tiempo crecientes.
-4. Calcular el ángulo entre el punto 10 (frente) y el 152 (mentón), **en píxeles**:
-
-   ```python
-   angle = math.degrees(math.atan2(chin_y - top_y, chin_x - top_x))
-   head_tilt = max(-1.0, min(1.0, (angle - 90) / 20))
-   ```
-
-5. Sin rostro, enviar `None`. La pausa sigue dependiendo solo de la mano.
-6. `poll()` debe incluir el último `head_tilt` junto con el resto del estado.
-7. Dibujar los puntos 10 y 152 en la vista previa y agregar pruebas con puntos simulados.
-8. Medir si el juego sigue fluido con los dos modelos, sobre todo con Camo. Si se atrasa, analizar el rostro cada dos imágenes y conservar el último valor.
-
-**Está listo cuando:** la izquierda sube el pico, la derecha lo baja, la cabeza recta dispara al frente, al tapar el rostro vuelve al frente y el pellizco sigue pasando su prueba de 30 aleteos.
+La cara y la mano deben verse a la vez, sin que la mano tape el rostro.
 
 ## Instalación en Windows 11
 
