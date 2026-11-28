@@ -1,0 +1,106 @@
+"""Herramienta para calibrar el pellizco y probar la cámara, sin el juego.
+
+    .venv\\Scripts\\python.exe calibrar.py --camara 0
+    .venv\\Scripts\\python.exe calibrar.py --camara 1 --on 0.22 --off 0.38
+
+Muestra la cámara con los puntos de la mano, la medida del pellizco en vivo,
+los dos umbrales y un contador de aleteos (prueba de los 30 pellizcos).
+Teclas: R reinicia el contador, Q o Esc sale.
+"""
+import argparse
+from time import monotonic
+
+import cv2
+import numpy as np
+
+from constants import CAMERA_INDEX, PINCH_OFF, PINCH_ON
+from gesture import GestureController, PinchDetector
+
+BAR_HEIGHT = 90
+BAR_MAX = 1.0  # valor de la medida que llena la barra
+
+
+def draw_panel(width, ratio, on, off, armed, flaps, hand_visible, fps):
+    panel = np.full((BAR_HEIGHT, width, 3), 30, np.uint8)
+    left, right, top, bottom = 10, width - 10, 40, 70
+
+    def x_of(value):
+        return int(left + min(value, BAR_MAX) / BAR_MAX * (right - left))
+
+    cv2.rectangle(panel, (left, top), (right, bottom), (80, 80, 80), 1)
+    if ratio is not None:
+        color = (60, 60, 255) if not armed else (0, 220, 255)  # BGR
+        cv2.rectangle(panel, (left, top), (x_of(ratio), bottom), color, -1)
+    for value, label in ((on, "on"), (off, "off")):
+        x = x_of(value)
+        cv2.line(panel, (x, top - 5), (x, bottom + 5), (255, 255, 255), 2)
+        cv2.putText(panel, f"{label} {value:.2f}", (x - 25, bottom + 18),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.4, (255, 255, 255), 1)
+
+    if not hand_visible:
+        text = "Mano no detectada"
+    else:
+        estado = "listo para aletear" if armed else "abre los dedos"
+        text = f"Medida {ratio:.2f} - {estado}"
+    cv2.putText(panel, text, (10, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1)
+    cv2.putText(panel, f"Aleteos: {flaps}   {fps:4.1f} FPS", (width - 230, 25),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.6, (120, 255, 120), 1)
+    return panel
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Calibra el pellizco con la cámara.")
+    parser.add_argument("--camara", type=int, default=CAMERA_INDEX, help="Índice de cámara")
+    parser.add_argument("--on", type=float, default=PINCH_ON, help="Umbral de pellizco")
+    parser.add_argument("--off", type=float, default=PINCH_OFF, help="Umbral de rearme")
+    args = parser.parse_args()
+
+    controller = GestureController(args.camara, detector=PinchDetector(args.on, args.off))
+    flaps, frames, fps, fps_start = 0, 0, 0.0, monotonic()
+    preview, hand_visible = None, False
+    window = "Calibrar pellizco (R reinicia, Q sale)"
+
+    with controller:
+        while True:
+            state = controller.poll()
+            if state is not None:
+                hand_visible = state.hand_visible
+                if state.preview is not None:
+                    preview = state.preview
+                    frames += 1
+                if state.flap:
+                    flaps += 1
+                    print(f"Aleteo {flaps}")
+
+            elapsed = monotonic() - fps_start
+            if elapsed >= 1.0:
+                fps, frames, fps_start = frames / elapsed, 0, monotonic()
+
+            if not controller.camera_available:
+                image = np.zeros((360, 640, 3), np.uint8)
+                cv2.putText(image, f"Camara {args.camara} no disponible", (20, 180),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 255), 2)
+            elif preview is None:
+                image = np.zeros((360, 640, 3), np.uint8)
+                cv2.putText(image, "Esperando imagen de la camara...", (20, 180),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
+            else:
+                image = cv2.cvtColor(preview, cv2.COLOR_RGB2BGR)
+
+            ratio = controller.last_ratio if hand_visible else None
+            panel = draw_panel(image.shape[1], ratio, args.on, args.off,
+                               controller.detector.armed, flaps, ratio is not None, fps)
+            cv2.imshow(window, np.vstack([image, panel]))
+
+            key = cv2.waitKey(15) & 0xFF
+            if key in (ord("q"), 27):
+                break
+            if key == ord("r"):
+                flaps = 0
+            if cv2.getWindowProperty(window, cv2.WND_PROP_VISIBLE) < 1:
+                break
+    cv2.destroyAllWindows()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,3 @@
+mediapipe==0.10.35
+opencv-contrib-python==5.1.0.95
+pygame-ce==2.5.8
