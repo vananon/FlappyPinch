@@ -1,4 +1,4 @@
-"""Pruebas de corazones, munición, escudo, objetos y enemigos."""
+"""Pruebas de corazones, escudo, objetos, enemigos y balas."""
 import os
 
 os.environ["SDL_VIDEODRIVER"] = "dummy"
@@ -6,10 +6,8 @@ os.environ["SDL_VIDEODRIVER"] = "dummy"
 import pygame
 import pytest
 
-from constants import (AIM_TOLERANCE, AMMO_PICKUP, ENEMY_POINTS,
-                       HIT_INVULNERABLE_SECONDS, KNOCKOUT_PENALTY, MAX_AMMO,
-                       MAX_HEARTS, READY_SECONDS, RESPAWN_SECONDS, SHIELD_SECONDS,
-                       START_AMMO)
+from constants import (ENEMY_POINTS, HIT_INVULNERABLE_SECONDS, KNOCKOUT_PENALTY,
+                       MAX_HEARTS, READY_SECONDS, RESPAWN_SECONDS, SHIELD_SECONDS)
 from game import Game, State
 from inventory import Inventory
 from objects import Bullet, Enemy, Item, ItemKind, ObjectField
@@ -18,10 +16,11 @@ from obstacles import Meteor, Pillar, Portal
 
 # --- inventario ---
 
-def test_starts_with_five_hearts_and_some_ammo():
+def test_starts_with_five_hearts():
     inventory = Inventory()
-    assert (inventory.hearts, inventory.ammo, inventory.shield) == (5, START_AMMO, 0)
+    assert (inventory.hearts, inventory.shield) == (5, 0)
     assert MAX_HEARTS == 5
+    assert [kind.name for kind in ItemKind] == ["HEAL", "SHIELD"]
 
 
 def test_heal_adds_one_heart_up_to_the_maximum():
@@ -34,27 +33,12 @@ def test_heal_adds_one_heart_up_to_the_maximum():
     assert inventory.hearts == MAX_HEARTS
 
 
-def test_ammo_pickup_is_capped():
-    inventory = Inventory()
-    inventory.collect(ItemKind.AMMO)
-    assert inventory.ammo == START_AMMO + AMMO_PICKUP
-    for _ in range(10):
-        inventory.collect(ItemKind.AMMO)
-    assert inventory.ammo == MAX_AMMO
-
-
 def test_shield_lasts_for_a_limited_time():
     inventory = Inventory()
     inventory.collect(ItemKind.SHIELD)
     assert inventory.shield == SHIELD_SECONDS and inventory.shielded
     inventory.update(SHIELD_SECONDS + 1)
     assert inventory.shield == 0 and not inventory.shielded
-
-
-def test_throwing_spends_ammo_and_stops_at_zero():
-    inventory = Inventory()
-    assert all(inventory.use_ammo() for _ in range(START_AMMO))
-    assert inventory.use_ammo() is False and inventory.ammo == 0
 
 
 # --- objetos en el mundo ---
@@ -101,11 +85,6 @@ def game():
 def wall(game):
     """Tubería encima del pájaro cuyo hueco queda lejos de él."""
     return Pillar(x=game.bird.x - 10, gap_y=100, gap=100)
-
-
-def press_space(game):
-    pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE))
-    game.update(1 / 60)
 
 
 def test_pipe_hit_costs_one_heart_and_play_continues(game):
@@ -180,38 +159,6 @@ def test_touching_an_item_collects_it(game):
     game.objects.items = [Item(ItemKind.HEAL, x=game.bird.x, y=game.bird.y)]
     game.update(1 / 60)
     assert game.inventory.hearts == 3 and game.objects.items == []
-
-
-def test_flap_throws_a_bullet_only_with_an_enemy_ahead(game):
-    press_space(game)
-    assert game.objects.bullets == [] and game.inventory.ammo == START_AMMO
-    game.objects.enemies = [Enemy(x=700, y=game.bird.y)]
-    press_space(game)
-    assert len(game.objects.bullets) == 1
-    assert game.inventory.ammo == START_AMMO - 1
-
-
-@pytest.mark.parametrize("dx, dy", [(480, AIM_TOLERANCE + 30), (480, -AIM_TOLERANCE - 30),
-                                    (-100, 0)])
-def test_no_ammo_wasted_on_enemies_out_of_aim(game, dx, dy):
-    game.objects.enemies = [Enemy(x=game.bird.x + dx, y=game.bird.y + dy)]
-    press_space(game)
-    assert game.objects.bullets == [] and game.inventory.ammo == START_AMMO
-
-
-def test_only_one_bullet_in_the_air_at_a_time(game):
-    game.objects.enemies = [Enemy(x=700, y=game.bird.y)]
-    press_space(game)
-    press_space(game)
-    assert len(game.objects.bullets) == 1
-    assert game.inventory.ammo == START_AMMO - 1
-
-
-def test_no_bullet_without_ammo(game):
-    game.inventory.ammo = 0
-    game.objects.enemies = [Enemy(x=700, y=game.bird.y)]
-    press_space(game)
-    assert game.objects.bullets == []
 
 
 def test_defeating_an_enemy_scores_points(game):

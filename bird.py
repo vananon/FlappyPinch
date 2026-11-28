@@ -1,4 +1,6 @@
-"""Física del pájaro: gravedad (normal o invertida), aleteo y límites."""
+"""Física del pájaro: gravedad (normal o invertida), aleteo, puntería y límites."""
+import math
+
 import pygame
 
 from constants import BIRD_RADIUS, BIRD_X, FLAP_SPEED, GRAVITY, GROUND_Y
@@ -10,6 +12,7 @@ class Bird:
         self.y = float(y)
         self.speed = 0.0
         self.direction = 1  # 1: cae hacia abajo; -1: gravedad invertida
+        self.aim = 0.0      # grados del pico: negativo arriba, positivo abajo
 
     @property
     def on_danger_edge(self) -> bool:
@@ -22,6 +25,12 @@ class Bird:
         if direction != self.direction:
             self.direction = direction
             self.speed = 0.0
+
+    def muzzle(self):
+        """Punta del pico, de donde salen las balas."""
+        angle = math.radians(self.aim)
+        return (self.x + BIRD_RADIUS * math.cos(angle),
+                self.y + BIRD_RADIUS * math.sin(angle))
 
     def flap(self):
         self.speed = FLAP_SPEED * self.direction
@@ -48,4 +57,6 @@ class Bird:
                             [(x + 13, y), (x + 28, y + 4), (x + 13, y + 9)])
         if self.direction < 0:
             sprite = pygame.transform.flip(sprite, False, True)
+        if self.aim:  # pygame gira en sentido antihorario
+            sprite = pygame.transform.rotate(sprite, -self.aim)
         screen.blit(sprite, sprite.get_rect(center=(round(self.x), round(self.y))))

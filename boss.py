@@ -1,28 +1,15 @@
-"""Jefe final por fases y viento de la tormenta."""
+"""Jefe final por fases."""
 import math
 
 import pygame
 
-from constants import (BOSS_HP, BOSS_INTERVALS, BOSS_RADIUS, BOSS_X, INTRO_SECONDS,
-                       PART_SECONDS, REST_SECONDS, SCREEN_WIDTH, WIND_CALM_SECONDS,
-                       WIND_GUST_SECONDS)
+from constants import BOSS_HP, BOSS_INTERVALS, BOSS_RADIUS, BOSS_X, SCREEN_WIDTH
 from obstacles import Meteor
 
 ENTRY_SPEED = 150     # px/s al entrar en pantalla
 HOVER_CENTER = 270
 HOVER_AMPLITUDE = 150
 HOVER_PERIOD = 6.0
-
-
-def wind_direction(time_in_part: float) -> int:
-    """-1, 0 o 1: calma y ráfagas alternando de lado; sin viento al entrar ni al final."""
-    if not INTRO_SECONDS <= time_in_part < PART_SECONDS - REST_SECONDS:
-        return 0
-    cycle = WIND_CALM_SECONDS + WIND_GUST_SECONDS
-    number, offset = divmod(time_in_part - INTRO_SECONDS, cycle)
-    if offset < WIND_CALM_SECONDS:
-        return 0
-    return -1 if int(number) % 2 == 0 else 1
 
 
 class Boss:

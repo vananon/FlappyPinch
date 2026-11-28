@@ -21,9 +21,14 @@ def run_part(number, seconds, course=None, start=0.0):
 
 def test_five_parts_in_the_agreed_order():
     assert [p.name for p in PARTS] == ["ARRANQUE", "CACERÍA", "VACÍO", "INVERSIÓN", "NÚCLEO"]
-    assert [p.head for p in PARTS] == [False, False, True, True, True]
-    assert [p.wind for p in PARTS] == [False, False, False, True, False]
     assert [p.boss for p in PARTS] == [False, False, False, False, True]
+
+
+def test_no_ammo_pickups_because_bullets_are_unlimited():
+    for part in PARTS:
+        names = {dict(s.args)["name"] for s in part.practice + part.challenge + part.rest
+                 if s.kind == "item"}
+        assert names <= {"HEAL", "SHIELD"}
 
 
 @pytest.mark.parametrize("number", range(1, 6))

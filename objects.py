@@ -4,12 +4,11 @@ from enum import Enum, auto
 
 import pygame
 
-from constants import (AIM_TOLERANCE, BULLET_RADIUS, BULLET_SPEED, ENEMY_EXTRA_SPEED,
-                       ENEMY_RADIUS, ITEM_RADIUS, SCREEN_WIDTH)
+from constants import (BULLET_RADIUS, BULLET_SPEED, ENEMY_EXTRA_SPEED, ENEMY_RADIUS,
+                       GROUND_Y, ITEM_RADIUS, SCREEN_WIDTH)
 
 
 class ItemKind(Enum):
-    AMMO = auto()
     HEAL = auto()
     SHIELD = auto()
 
@@ -35,8 +34,7 @@ class Entity:
 
 class Item(Entity):
     radius = ITEM_RADIUS
-    COLORS = {ItemKind.AMMO: (245, 160, 40), ItemKind.HEAL: (250, 250, 250),
-              ItemKind.SHIELD: (60, 110, 220)}
+    COLORS = {ItemKind.HEAL: (250, 250, 250), ItemKind.SHIELD: (60, 110, 220)}
 
     def __init__(self, kind: ItemKind, x: float, y: float):
         super().__init__(x, y)
@@ -48,10 +46,6 @@ class Item(Entity):
         pygame.draw.circle(screen, (40, 40, 60), (x, y), self.radius, 2)
         if self.kind is ItemKind.HEAL:
             draw_heart(screen, x, y, 18, (220, 40, 60))
-        elif self.kind is ItemKind.AMMO:
-            for dx in (-6, 0, 6):
-                pygame.draw.rect(screen, (60, 40, 20), (x + dx - 2, y - 7, 4, 14),
-                                 border_radius=2)
         else:
             pygame.draw.polygon(screen, "white", [(x - 7, y - 7), (x + 7, y - 7),
                                                   (x + 6, y + 2), (x, y + 8), (x - 6, y + 2)])
@@ -75,6 +69,19 @@ class Enemy(Entity):
 class Bullet(Entity):
     radius = BULLET_RADIUS
 
+    def __init__(self, x: float, y: float, angle: float = 0.0):
+        super().__init__(x, y)
+        self.vx = BULLET_SPEED * math.cos(math.radians(angle))
+        self.vy = BULLET_SPEED * math.sin(math.radians(angle))
+
+    def update(self, dt: float):
+        self.x += self.vx * dt
+        self.y += self.vy * dt
+
+    @property
+    def offscreen(self) -> bool:
+        return self.x >= SCREEN_WIDTH or not 0 <= self.y <= GROUND_Y
+
     def render(self, screen):
         center = (round(self.x), round(self.y))
         pygame.draw.circle(screen, (255, 120, 30), center, self.radius)
@@ -93,14 +100,8 @@ class ObjectField:
     def spawn_enemy(self, y: float):
         self.enemies.append(Enemy(SCREEN_WIDTH + ENEMY_RADIUS, y))
 
-    def spawn_bullet(self, x: float, y: float):
-        self.bullets.append(Bullet(x, y))
-
-    def has_target(self, x: float, y: float, boss=None) -> bool:
-        """True si hay un enemigo o el jefe visible, adelante y casi a la misma altura."""
-        targets = self.enemies + ([boss] if boss is not None else [])
-        return any(x < t.x < SCREEN_WIDTH and abs(t.y - y) <= AIM_TOLERANCE
-                   for t in targets)
+    def spawn_bullet(self, x: float, y: float, angle: float = 0.0):
+        self.bullets.append(Bullet(x, y, angle))
 
     def update(self, dt: float, speed: float):
         for item in self.items:
@@ -108,10 +109,10 @@ class ObjectField:
         for enemy in self.enemies:
             enemy.x -= (speed + ENEMY_EXTRA_SPEED) * dt
         for bullet in self.bullets:
-            bullet.x += BULLET_SPEED * dt
+            bullet.update(dt)
         self.items = [i for i in self.items if i.x + i.radius > 0]
         self.enemies = [e for e in self.enemies if e.x + e.radius > 0]
-        self.bullets = [b for b in self.bullets if b.x < SCREEN_WIDTH]
+        self.bullets = [b for b in self.bullets if not b.offscreen]
 
     def resolve_bullets(self, pipes) -> int:
         """Aplica los impactos de las balas y devuelve los enemigos derrotados."""

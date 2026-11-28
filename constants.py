@@ -28,18 +28,15 @@ METEOR_EXTRA_SPEED = 90
 METEOR_FALL_SPEED = 25
 PORTAL_GRACE_SECONDS = 1.0  # inmunidad para adaptarse tras un portal de gravedad
 
-# Cabeza y viento
-BIRD_MIN_X = 110
-BIRD_MAX_X = 430
-HEAD_SPEED = 240            # px/s con la cabeza totalmente inclinada
+# Puntería con la cabeza y disparo automático
+AIM_MAX_DEGREES = 55        # ángulo máximo del pico, arriba o abajo
+AIM_TURN_SPEED = 180        # grados/s al seguir la cabeza (suaviza el temblor)
+AIM_KEY_SPEED = 100         # grados/s con las flechas arriba y abajo
 HEAD_DEADZONE = 0.15        # inclinaciones menores se ignoran
-BIRD_RETURN_SPEED = 160     # px/s para volver al centro sin control de cabeza
-WIND_PUSH = 90              # px/s
-WIND_CALM_SECONDS = 3
-WIND_GUST_SECONDS = 3
+FIRE_INTERVAL = 0.45        # segundos entre balas
 
 # Jefe final
-BOSS_HP = 10
+BOSS_HP = 26
 BOSS_RADIUS = 55
 BOSS_X = 680
 BOSS_ARRIVAL_SECONDS = 12   # dentro de la parte 5, tras recoger munición
@@ -63,9 +60,6 @@ PREVIEW_SIZE = (160, 120)
 MAX_HEARTS = 5
 HIT_INVULNERABLE_SECONDS = 1.5
 KNOCKOUT_PENALTY = 10      # puntos que se pierden al quedarse sin corazones
-START_AMMO = 3
-AMMO_PICKUP = 3
-MAX_AMMO = 9
 SHIELD_SECONDS = 6
 ITEM_RADIUS = 16
 ENEMY_EXTRA_SPEED = 60     # px/s por encima de la velocidad del nivel
@@ -73,4 +67,3 @@ ENEMY_RADIUS = 18
 ENEMY_POINTS = 2
 BULLET_SPEED = 600         # px/s
 BULLET_RADIUS = 7
-AIM_TOLERANCE = 60         # px de diferencia de altura para que el aleteo dispare

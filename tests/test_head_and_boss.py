@@ -1,4 +1,4 @@
-"""Pruebas del movimiento con la cabeza, el viento y el jefe final."""
+"""Pruebas de la puntería con la cabeza, el disparo automático y el jefe final."""
 import os
 from types import SimpleNamespace
 
@@ -7,10 +7,11 @@ os.environ["SDL_VIDEODRIVER"] = "dummy"
 import pygame
 import pytest
 
-from boss import Boss, wind_direction
-from constants import (BIRD_MAX_X, BIRD_MIN_X, BIRD_X, BOSS_ARRIVAL_SECONDS,
-                       BOSS_HP, BOSS_POINTS, INTRO_SECONDS, PART_SECONDS,
-                       READY_SECONDS, REST_SECONDS, START_AMMO)
+from aiming import tilt_to_angle
+from boss import Boss
+from constants import (AIM_MAX_DEGREES, BIRD_X, BOSS_ARRIVAL_SECONDS, BOSS_HP,
+                       BOSS_POINTS, FIRE_INTERVAL, INTRO_SECONDS, PART_SECONDS,
+                       READY_SECONDS, REST_SECONDS)
 from game import Game, State
 from objects import Bullet
 
@@ -52,63 +53,40 @@ def hold(game, seconds):
         game.update(1 / 60)
 
 
-@pytest.mark.parametrize("tilt, sign", [(1.0, 1), (-1.0, -1)])
-def test_head_tilt_moves_the_bird_in_head_parts(tilt, sign):
-    game = playing(HeadController(tilt), part=3)
-    hold(game, 0.5)
-    assert (game.bird.x - BIRD_X) * sign > 60
+# --- puntería ---
+
+def test_tilt_maps_to_beak_angle():
+    assert tilt_to_angle(0) == 0
+    assert tilt_to_angle(0.1) == 0 and tilt_to_angle(-0.1) == 0  # zona muerta
+    assert tilt_to_angle(-1) == -AIM_MAX_DEGREES  # izquierda: pico arriba
+    assert tilt_to_angle(1) == AIM_MAX_DEGREES    # derecha: pico abajo
+    assert tilt_to_angle(5) == AIM_MAX_DEGREES
+    assert 0 < tilt_to_angle(0.4) < tilt_to_angle(0.7) < AIM_MAX_DEGREES
+    assert tilt_to_angle(0.16) < 2  # sin salto al salir de la zona muerta
 
 
-def test_head_movement_stays_inside_the_limits():
-    controller = HeadController(1.0)
-    game = playing(controller, part=3)
-    hold(game, 3)
-    assert game.bird.x == BIRD_MAX_X
-    controller.tilt = -1.0
-    hold(game, 3)
-    assert game.bird.x == BIRD_MIN_X
-
-
-def test_small_head_movements_are_ignored():
-    game = playing(HeadController(0.1), part=3)
+@pytest.mark.parametrize("tilt", [-1.0, -0.5, 0.0, 0.5, 1.0])
+def test_head_tilt_points_the_beak_without_moving_the_bird(tilt):
+    game = playing(HeadController(tilt))
     hold(game, 1)
+    assert game.bird.aim == pytest.approx(tilt_to_angle(tilt))
     assert game.bird.x == BIRD_X
 
 
-def test_head_does_nothing_before_the_space_part():
-    game = playing(HeadController(1.0), part=1)
+def test_aim_turns_smoothly_to_avoid_jumps():
+    game = playing(HeadController(1.0))
+    game.bird.aim = 0
+    game.update(1 / 60)
+    assert 0 < game.bird.aim < AIM_MAX_DEGREES / 2
+
+
+def test_aim_returns_to_the_front_when_the_face_is_lost():
+    controller = HeadController(-1.0)
+    game = playing(controller)
     hold(game, 1)
-    assert game.bird.x == BIRD_X
-
-
-def test_arrow_keys_work_without_a_camera(monkeypatch):
-    game = playing(part=3)
-    monkeypatch.setattr(game, "_keyboard_tilt", lambda: 1)
-    hold(game, 0.5)
-    assert game.bird.x > BIRD_X + 60
-
-
-def test_wind_alternates_with_calm_and_stops_outside_the_challenge():
-    seen = [wind_direction(INTRO_SECONDS + i * 0.5) for i in range(80)]
-    assert set(seen) == {-1, 0, 1}
-    assert wind_direction(0) == 0
-    assert wind_direction(PART_SECONDS - REST_SECONDS + 1) == 0
-
-
-def windy_time():
-    return next(t / 2 for t in range(2 * INTRO_SECONDS, 80) if wind_direction(t / 2) != 0)
-
-
-def test_wind_pushes_the_bird_when_head_control_exists():
-    game = playing(HeadController(0.0), part=4, time_in_part=windy_time())
-    hold(game, 0.5)
-    assert game.bird.x != BIRD_X and game.wind != 0
-
-
-def test_no_wind_when_the_camera_cannot_read_the_head():
-    game = playing(HeadController(None), part=4, time_in_part=windy_time())
-    hold(game, 0.5)
-    assert game.bird.x == BIRD_X and game.wind == 0
+    controller.tilt = None
+    hold(game, 1)
+    assert game.bird.aim == 0
 
 
 def test_works_with_the_current_gesture_state_without_head_data():
@@ -116,9 +94,87 @@ def test_works_with_the_current_gesture_state_without_head_data():
         def poll(self):
             return SimpleNamespace(flap=False, hand_visible=True, preview=None)
 
-    game = playing(Plain(), part=3)
+    game = playing(Plain())
+    hold(game, 1)
+    assert game.bird.aim == 0 and game.objects.bullets
+
+
+def test_arrow_keys_adjust_the_aim_and_it_stays(monkeypatch):
+    game = playing()
+    monkeypatch.setattr(game, "_keyboard_aim", lambda: -1)
+    hold(game, 0.3)
+    angle = game.bird.aim
+    assert -AIM_MAX_DEGREES < angle < 0
+    monkeypatch.setattr(game, "_keyboard_aim", lambda: 0)
     hold(game, 0.5)
-    assert not game.head_available and game.bird.x == BIRD_X
+    assert game.bird.aim == angle
+    monkeypatch.setattr(game, "_keyboard_aim", lambda: 1)
+    hold(game, 3)
+    assert game.bird.aim == AIM_MAX_DEGREES
+
+
+# --- disparo automático ---
+
+def count_shots(game, seconds, monkeypatch):
+    shots = []
+    monkeypatch.setattr(game.objects, "spawn_bullet",
+                        lambda x, y, angle: shots.append((x, y, angle)))
+    hold(game, seconds)
+    return shots
+
+
+def test_fires_automatically_at_a_steady_rate_without_flapping(monkeypatch):
+    game = playing()
+    shots = count_shots(game, FIRE_INTERVAL * 10, monkeypatch)
+    assert 9 <= len(shots) <= 11
+
+
+def test_ammo_never_runs_out(monkeypatch):
+    game = playing()
+    shots = count_shots(game, 30, monkeypatch)
+    assert len(shots) >= 30 / FIRE_INTERVAL - 3
+
+
+def test_bullets_leave_the_beak_in_the_aimed_direction():
+    game = playing(HeadController(-1.0))
+    hold(game, 1)
+    bullet = game.objects.bullets[-1]
+    x, y = bullet.x, bullet.y
+    bullet.update(0.1)
+    assert bullet.x > x and bullet.y < y
+
+
+def test_no_shooting_before_the_game_starts():
+    game = Game()
+    hold(game, 2)
+    assert game.state is State.START and game.objects.bullets == []
+    game.start_session()
+    game.update(READY_SECONDS / 2)
+    assert game.objects.bullets == []
+
+
+def test_practice_lets_you_try_the_aim():
+    game = Game()
+    pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE))
+    game.update(1 / 60)
+    assert game.state is State.PRACTICE
+    hold(game, 1)
+    assert game.objects.bullets
+
+
+def test_pause_stops_shooting():
+    class Gone(HeadController):
+        def poll(self):
+            return SimpleNamespace(flap=False, hand_visible=False, preview=None,
+                                   head_tilt=0.0)
+
+    game = playing(HeadController(0.0))
+    game.controller = Gone()
+    game.update(1 / 60)
+    game.objects.bullets.clear()
+    for _ in range(120):
+        game.update(1 / 60)
+    assert game.paused and game.objects.bullets == []
 
 
 # --- jefe ---
@@ -179,14 +235,6 @@ def fight():
     return game
 
 
-def test_flap_shoots_at_an_aligned_boss():
-    game = fight()
-    game.bird.y = game.boss.y
-    pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE))
-    game.update(1 / 60)
-    assert len(game.objects.bullets) == 1 and game.inventory.ammo == START_AMMO - 1
-
-
 def test_bullets_damage_the_boss_and_defeating_it_scores():
     game = fight()
     game.objects.bullets = [Bullet(game.boss.x - game.boss.radius, game.boss.y)]
@@ -212,8 +260,10 @@ def test_boss_keeps_its_damage_after_a_knockout():
     assert game.boss.hp == BOSS_HP
 
 
-def test_boss_and_wind_render():
+@pytest.mark.parametrize("aim", [-AIM_MAX_DEGREES, 0, AIM_MAX_DEGREES])
+def test_boss_and_aimed_bird_render(aim):
     game = fight()
+    game.bird.aim = aim
     game.render()
     game.state = State.FINISHED
     game.render()

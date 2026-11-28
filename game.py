@@ -10,19 +10,17 @@ from enum import Enum, auto
 
 import pygame
 
+from aiming import approach, tilt_to_angle
 from background import Background
 from bird import Bird
-from boss import Boss, wind_direction
-from constants import (BIRD_MAX_X, BIRD_MIN_X, BIRD_RADIUS, BIRD_RETURN_SPEED,
-                       BIRD_X, BOSS_ARRIVAL_SECONDS, BOSS_HP, BOSS_POINTS,
-                       HEAD_DEADZONE, HEAD_SPEED, INTRO_SECONDS, PART_SECONDS,
-                       REST_SECONDS,
-                       WIND_PUSH, ENEMY_POINTS, FLAP_SPEED, GROUND_Y,
-                       HIT_INVULNERABLE_SECONDS, INVULNERABLE_SECONDS,
-                       KNOCKOUT_PENALTY, MAX_HEARTS, PART_COUNT,
-                       PORTAL_GRACE_SECONDS, PRACTICE_FLAPS, PREVIEW_SIZE,
-                       READY_SECONDS, RESPAWN_SECONDS, RESTART_DELAY_SECONDS,
-                       SCREEN_HEIGHT, SCREEN_WIDTH)
+from boss import Boss
+from constants import (AIM_KEY_SPEED, AIM_MAX_DEGREES, AIM_TURN_SPEED, BIRD_RADIUS,
+                       BOSS_ARRIVAL_SECONDS, BOSS_HP, BOSS_POINTS, ENEMY_POINTS,
+                       FIRE_INTERVAL, FLAP_SPEED, GROUND_Y, HIT_INVULNERABLE_SECONDS,
+                       INTRO_SECONDS, INVULNERABLE_SECONDS, KNOCKOUT_PENALTY,
+                       MAX_HEARTS, PART_COUNT, PART_SECONDS, PORTAL_GRACE_SECONDS,
+                       PRACTICE_FLAPS, PREVIEW_SIZE, READY_SECONDS, RESPAWN_SECONDS,
+                       REST_SECONDS, RESTART_DELAY_SECONDS, SCREEN_HEIGHT, SCREEN_WIDTH)
 from course import Course
 from effects import Effects
 from inventory import Inventory
@@ -76,7 +74,7 @@ class Game:
         self.objects = ObjectField()
         self.speed_factor = 1.0
         self.active_boss = None
-        self.wind = 0
+        self.fire_cooldown = FIRE_INTERVAL
 
     def _new_course(self):
         self.course = Course()
@@ -159,31 +157,30 @@ class Game:
                 self.camera_tilt = getattr(state, "head_tilt", None)
         return flap, enter
 
-    def _keyboard_tilt(self) -> int:
+    def _keyboard_aim(self) -> int:
         keys = pygame.key.get_pressed()
-        return int(keys[pygame.K_RIGHT]) - int(keys[pygame.K_LEFT])
+        return int(keys[pygame.K_DOWN]) - int(keys[pygame.K_UP])
 
     @property
-    def head_available(self) -> bool:
-        """Hay cómo moverse a los lados: teclado, o la cámara informa la cabeza."""
-        if self.controller is None or not self.controller.camera_available:
-            return True
-        return self.camera_tilt is not None
+    def camera_active(self) -> bool:
+        return self.controller is not None and self.controller.camera_available
 
-    def _move_sideways(self, dt, part):
-        self.wind = 0
-        tilt = self._keyboard_tilt() or self.camera_tilt or 0.0
-        if abs(tilt) < HEAD_DEADZONE:
-            tilt = 0.0
-        if part.head and self.head_available:
-            if part.wind:
-                self.wind = wind_direction(self.session.time_in_level)
-            move = max(-1.0, min(1.0, tilt)) * HEAD_SPEED + self.wind * WIND_PUSH
-            self.bird.x += move * dt
-        else:
-            back = BIRD_RETURN_SPEED * dt
-            self.bird.x += max(-back, min(back, BIRD_X - self.bird.x))
-        self.bird.x = max(BIRD_MIN_X, min(BIRD_MAX_X, self.bird.x))
+    # --- puntería y disparo ---
+    def _update_aim(self, dt):
+        keys = self._keyboard_aim()
+        if keys:
+            aim = self.bird.aim + keys * AIM_KEY_SPEED * dt
+            self.bird.aim = max(-AIM_MAX_DEGREES, min(AIM_MAX_DEGREES, aim))
+        elif self.camera_active:
+            # Sin dato de la cabeza el pico vuelve al frente.
+            target = tilt_to_angle(self.camera_tilt or 0.0)
+            self.bird.aim = approach(self.bird.aim, target, AIM_TURN_SPEED * dt)
+
+    def _auto_fire(self, dt):
+        self.fire_cooldown -= dt
+        if self.fire_cooldown <= 0:
+            self.fire_cooldown = max(0.0, self.fire_cooldown + FIRE_INTERVAL)
+            self.objects.spawn_bullet(*self.bird.muzzle(), self.bird.aim)
 
     # --- jefe ---
     def _update_boss(self, dt, part):
@@ -242,6 +239,9 @@ class Game:
             self.bird.flap()
             self.practice_flaps += 1
         self.bird.update(dt)
+        self._update_aim(dt)
+        self._auto_fire(dt)
+        self.objects.update(dt, 0)
         self.background.update(dt, PARTS[0].speed)
         if enter or self.practice_flaps >= PRACTICE_FLAPS:
             self.start_session()
@@ -256,14 +256,10 @@ class Game:
         speed = PARTS[self.part_number - 1].speed * self.speed_factor
         if flap:
             self.bird.flap()
-            # El mismo aleteo lanza una bala si hay un enemigo a tiro (una a la vez).
-            if (not self.objects.bullets
-                    and self.objects.has_target(self.bird.x, self.bird.y, self.active_boss)
-                    and self.inventory.use_ammo()):
-                self.objects.spawn_bullet(self.bird.x + BIRD_RADIUS, self.bird.y)
         part = PARTS[self.part_number - 1]
         self.bird.update(dt)
-        self._move_sideways(dt, part)
+        self._update_aim(dt)
+        self._auto_fire(dt)
         self.background.update(dt, speed)
         self._update_boss(dt, part)
         self._update_world(dt, speed)
@@ -279,9 +275,9 @@ class Game:
 
     def _change_part(self, number: int):
         self.part_number = number
-        x, y, speed = self.bird.x, self.bird.y, self.bird.speed
+        y, speed, aim = self.bird.y, self.bird.speed, self.bird.aim
         self._reset_world()  # limpia obstáculos y devuelve la gravedad normal
-        self.bird.x, self.bird.y, self.bird.speed = x, y, speed
+        self.bird.y, self.bird.speed, self.bird.aim = y, speed, aim
         self.invulnerable = INVULNERABLE_SECONDS
         self.effects.flash(PARTS[number - 1].accent)
 
@@ -421,34 +417,28 @@ class Game:
             for i in range(MAX_HEARTS):
                 color = (230, 40, 70) if i < self.inventory.hearts else (70, 85, 95)
                 draw_heart(self.screen, 26 + i * 30, 109, 24, color)
-            self._text(f"Balas {self.inventory.ammo}", self.font, topleft=(14, 130))
             if self.inventory.shielded:
                 self._text(f"Escudo {math.ceil(self.inventory.shield)} s", self.font,
-                           topleft=(14, 158))
+                           topleft=(14, 130))
 
         if self.controller is None:
-            status = "Modo teclado: barra espaciadora"
+            status = "Teclado: espacio aletea, flechas arriba/abajo apuntan"
         elif not self.controller.camera_available:
-            status = "Cámara no disponible: usa la barra espaciadora"
+            status = "Sin cámara: espacio aletea, flechas apuntan"
+        elif self.camera_tilt is None:
+            status = "Pellizca para aletear (cabeza sin detectar)"
         else:
-            status = "Pellizca con pulgar e índice para aletear"
+            status = "Pellizca: aletear. Inclina la cabeza: apuntar"
         self._text(status, self.font, center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT - 22))
 
     def _render_part_info(self):
-        """Aviso al entrar a la parte, viento y vida del jefe."""
+        """Aviso al entrar a la parte y vida del jefe."""
         part = PARTS[self.part_number - 1]
         center = SCREEN_WIDTH // 2
         if self.state is State.PLAYING and self.session.time_in_level < INTRO_SECONDS:
-            hint = part.hint
-            if part.head and not self.head_available:
-                hint = "Esquiva aleteando"
             self._text(f"PARTE {self.part_number}: {part.name}", self.big_font,
                        center=(center, 215), color=part.accent)
-            self._text(hint, self.font, center=(center, 260))
-        if self.wind:
-            arrow = ">>>" if self.wind > 0 else "<<<"
-            self._text(f"VIENTO {arrow}  compensa con la cabeza", self.font,
-                       center=(center, 505))
+            self._text(part.hint, self.font, center=(center, 260))
         if self.active_boss is not None:
             bar = pygame.Rect(center - 120, 14, 240, 18)
             pygame.draw.rect(self.screen, (40, 10, 18), bar)
@@ -467,12 +457,14 @@ class Game:
         if self.state is State.PRACTICE:
             return "PRÁCTICA", [
                 f"Pellizca, abre los dedos y repite: {self.practice_flaps}/{PRACTICE_FLAPS}",
+                "Disparas solo: prueba apuntar con la cabeza",
                 "Enter: saltar la práctica"]
         if self.state is State.READY:
             return "PREPÁRATE", [
                 str(max(1, int(READY_SECONDS - self.state_time) + 1)),
-                "Recoge balas, corazones y escudos",
-                "Alinéate con un enemigo y pellizca: disparas"]
+                "Recoge corazones y escudos",
+                "Disparo automático: cabeza a la izquierda sube,",
+                "a la derecha baja"]
         if self.state is State.RESPAWN:
             return "¡SIN CORAZONES!", [f"Pierdes hasta {KNOCKOUT_PENALTY} puntos",
                                        f"Vuelves con {MAX_HEARTS} corazones"]
@@ -491,7 +483,7 @@ class Game:
             return
         title, details = message
         # En la práctica el texto va arriba para no tapar al pájaro.
-        y = 200 if self.state is State.PRACTICE else SCREEN_HEIGHT // 2 - 60
+        y = 130 if self.state is State.PRACTICE else SCREEN_HEIGHT // 2 - 60
         # Panel translúcido para que el texto no se pierda sobre las tuberías.
         panel = pygame.Surface((540, 90 + 34 * len(details)), pygame.SRCALPHA)
         pygame.draw.rect(panel, (15, 35, 45, 170), panel.get_rect(), border_radius=16)
