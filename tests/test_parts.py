@@ -1,9 +1,9 @@
 """Pruebas de las partes diseñadas a mano y de su recorrido."""
 import pytest
 
-from constants import GROUND_Y, INTRO_SECONDS, PART_SECONDS, REST_SECONDS
-from course import Course
-from parts import PARTS
+from flappypinch.constants import GROUND_Y, INTRO_SECONDS, PART_SECONDS, REST_SECONDS
+from flappypinch.game.course import Course
+from flappypinch.game.parts import PARTS
 
 SOLID = ("pillar", "saw")
 

@@ -6,11 +6,11 @@ os.environ["SDL_VIDEODRIVER"] = "dummy"
 import pygame
 import pytest
 
-from constants import (INVULNERABLE_SECONDS, PRACTICE_FLAPS, READY_SECONDS,
-                       RESPAWN_SECONDS, RESTART_DELAY_SECONDS, SESSION_SECONDS)
-from game import Game, State
-from gesture import GestureState
-from obstacles import Pillar
+from flappypinch.constants import (INVULNERABLE_SECONDS, PRACTICE_FLAPS, READY_SECONDS,
+                                   RESPAWN_SECONDS, RESTART_DELAY_SECONDS, SESSION_SECONDS)
+from flappypinch.game.game import Game, State
+from flappypinch.vision.gesture import GestureState
+from flappypinch.entities.obstacles import Pillar
 
 
 class FakeController:
@@ -84,13 +84,6 @@ def test_practice_never_crashes(keyboard):
     for _ in range(300):
         keyboard.update(1 / 60)
     assert keyboard.state is State.PRACTICE
-
-
-def test_pinch_starts_the_game(camera):
-    game, controller = camera
-    controller.push(flap=True)
-    game.update(1 / 60)
-    assert game.state is State.PRACTICE
 
 
 def test_clock_does_not_run_before_playing(keyboard):

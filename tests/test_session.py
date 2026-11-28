@@ -1,7 +1,7 @@
 """Pruebas del cronómetro, los niveles y el puntaje."""
 import pytest
 
-from session import Session
+from flappypinch.game.session import Session
 
 
 def test_session_lasts_five_minutes():

@@ -3,8 +3,8 @@ import math
 
 import pygame
 
-from constants import (GROUND_Y, METEOR_EXTRA_SPEED, METEOR_FALL_SPEED,
-                       METEOR_RADIUS, PILLAR_WIDTH, SAW_RADIUS)
+from flappypinch.constants import (GROUND_Y, METEOR_EXTRA_SPEED, METEOR_FALL_SPEED,
+                                   METEOR_RADIUS, PILLAR_WIDTH, SAW_RADIUS)
 
 
 def circle_hits_rect(x, y, radius, rect) -> bool:

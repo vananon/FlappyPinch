@@ -3,8 +3,8 @@ import math
 
 import pygame
 
-from constants import BOSS_HP, BOSS_INTERVALS, BOSS_RADIUS, BOSS_X, SCREEN_WIDTH
-from obstacles import Meteor
+from flappypinch.constants import BOSS_HP, BOSS_INTERVALS, BOSS_RADIUS, BOSS_X, SCREEN_WIDTH
+from flappypinch.entities.obstacles import Meteor
 
 ENTRY_SPEED = 150     # px/s al entrar en pantalla
 HOVER_CENTER = 270

@@ -1,8 +1,8 @@
 """Recorre el guion de cada parte: aviso, práctica, desafío y descanso."""
 from collections import deque
 
-from constants import INTRO_SECONDS, PART_SECONDS, REST_SECONDS
-from parts import PARTS, Step
+from flappypinch.constants import INTRO_SECONDS, PART_SECONDS, REST_SECONDS
+from flappypinch.game.parts import PARTS, Step
 
 
 class Course:

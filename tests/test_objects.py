@@ -6,12 +6,13 @@ os.environ["SDL_VIDEODRIVER"] = "dummy"
 import pygame
 import pytest
 
-from constants import (ENEMY_POINTS, HIT_INVULNERABLE_SECONDS, KNOCKOUT_PENALTY,
-                       MAX_HEARTS, READY_SECONDS, RESPAWN_SECONDS, SHIELD_SECONDS)
-from game import Game, State
-from inventory import Inventory
-from objects import Bullet, Enemy, Item, ItemKind, ObjectField
-from obstacles import Meteor, Pillar, Portal
+from flappypinch.constants import (ENEMY_POINTS, HIT_INVULNERABLE_SECONDS, KNOCKOUT_PENALTY,
+                                   MAX_HEARTS, READY_SECONDS, RESPAWN_SECONDS,
+                                   SHIELD_SECONDS)
+from flappypinch.game.game import Game, State
+from flappypinch.entities.inventory import Inventory
+from flappypinch.entities.objects import Bullet, Enemy, Item, ItemKind, ObjectField
+from flappypinch.entities.obstacles import Meteor, Pillar, Portal
 
 
 # --- inventario ---

@@ -2,17 +2,28 @@ from pathlib import Path
 
 SCREEN_WIDTH = 800
 SCREEN_HEIGHT = 600
-PROJECT_DIR = Path(__file__).resolve().parent
+PROJECT_DIR = Path(__file__).resolve().parent.parent  # raíz del proyecto
 
 # --- Visión (Desarrollador A) ---
 HAND_MODEL = PROJECT_DIR / "models" / "hand_landmarker.task"
 CAMERA_INDEX = 0
 # Pellizco = distancia(4, 8) / distancia(0, 9). Valores iniciales: calibrar con calibrar.py.
-PINCH_ON = 0.25   # por debajo: empieza el pellizco (un aleteo)
+FACE_MODEL = PROJECT_DIR / "models" / "face_landmarker.task"
+HEAD_FULL_TILT_DEGREES = 20  # inclinación de la cabeza que equivale a 1.0
+PINCH_ON = 0.25  # por debajo: empieza el pellizco (un aleteo)
 PINCH_OFF = 0.40  # por encima: dedos abiertos, se puede volver a aletear
 CAMERA_TIMEOUT_MS = 500  # sin imágenes durante este tiempo => hand_visible=False
 
 # --- Juego (Desarrollador B) ---
+# Audio
+CUSTOM_AUDIO_DIR = PROJECT_DIR / "audio" / "custom"  # archivos propios (no van a Git)
+MUSIC_VOLUME = 0.5
+SFX_VOLUME = 0.7
+
+# Menú: cursor controlado con la mano
+POINTER_MARGIN = 0.22       # borde de la cámara que no se usa, para llegar a las esquinas
+POINTER_SMOOTHING = 18      # mayor = el cursor sigue más rápido (y tiembla más)
+
 # Valores iniciales: ajustar jugando con la cámara real.
 GROUND_Y = 540            # px: borde superior del suelo
 BIRD_X = 220

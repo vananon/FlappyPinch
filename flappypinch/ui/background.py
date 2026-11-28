@@ -4,8 +4,8 @@ import random
 
 import pygame
 
-from constants import GROUND_Y, SCREEN_HEIGHT, SCREEN_WIDTH
-from parts import PARTS
+from flappypinch.constants import GROUND_Y, SCREEN_HEIGHT, SCREEN_WIDTH
+from flappypinch.game.parts import PARTS
 
 GRID = 80
 SPAN = SCREEN_WIDTH + 200  # distancia tras la que se repite la decoración

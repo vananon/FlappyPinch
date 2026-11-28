@@ -1,4 +1,5 @@
-"""Detección de la mano y del pellizco (pulgar + índice) con MediaPipe Hand Landmarker.
+"""Detección del pellizco (Hand Landmarker) y de la inclinación de la cabeza
+(Face Landmarker) con MediaPipe.
 
 Interfaz acordada con el juego:
 
@@ -22,14 +23,20 @@ import cv2
 import mediapipe as mp
 import numpy as np
 
-from constants import CAMERA_TIMEOUT_MS, HAND_MODEL, PINCH_OFF, PINCH_ON
-from webcam import Webcam
+from flappypinch.constants import (CAMERA_TIMEOUT_MS, FACE_MODEL, HAND_MODEL,
+                                   HEAD_FULL_TILT_DEGREES, PINCH_OFF, PINCH_ON)
+from flappypinch.vision.webcam import Webcam
+
+# Índices de los puntos del rostro: frente y mentón (como en la demo del profesor).
+FOREHEAD = 10
+CHIN = 152
 
 # Índices de los puntos de la mano en MediaPipe.
 WRIST = 0
 THUMB_TIP = 4
 INDEX_TIP = 8
 MIDDLE_MCP = 9
+INDEX_MCP = 5   # puntero del menú: casi no se mueve al pellizcar
 
 HAND_CONNECTIONS = (
     (0, 1), (1, 2), (2, 3), (3, 4),          # pulgar
@@ -50,6 +57,10 @@ class GestureState:
     flap: bool                  # True solo en la imagen donde empieza el pellizco
     hand_visible: bool
     preview: np.ndarray | None  # imagen RGB de la cámara (en espejo) con los puntos
+    # -1.0 (izquierda) a 1.0 (derecha) en la vista en espejo; None = sin rostro.
+    head_tilt: float | None = None
+    # Puntero de la mano en la imagen en espejo (0..1); None = sin mano.
+    cursor: tuple[float, float] | None = None
 
 
 def now_ms() -> int:
@@ -117,6 +128,40 @@ def draw_hand(rgb: np.ndarray, landmarks: Sequence[Landmark], pinched: bool) -> 
         cv2.circle(rgb, points[i], 7, color, -1)
 
 
+def head_tilt(landmarks: Sequence[Landmark], width: int, height: int) -> float | None:
+    """Inclinación de la cabeza a partir de la línea frente-mentón, en píxeles."""
+    top, chin = landmarks[FOREHEAD], landmarks[CHIN]
+    dx = (chin.x - top.x) * width
+    dy = (chin.y - top.y) * height
+    if math.hypot(dx, dy) < 1.0:  # detección degenerada
+        return None
+    # En espejo, inclinar la frente a la derecha produce un ángulo mayor de 90°.
+    angle = math.degrees(math.atan2(dy, dx))
+    return max(-1.0, min(1.0, (angle - 90) / HEAD_FULL_TILT_DEGREES))
+
+
+def draw_head(rgb: np.ndarray, landmarks: Sequence[Landmark]) -> None:
+    height, width = rgb.shape[:2]
+    top, chin = [(round(landmarks[i].x * width), round(landmarks[i].y * height))
+                 for i in (FOREHEAD, CHIN)]
+    cv2.line(rgb, top, chin, (0, 200, 255), 3)
+    for point in (top, chin):
+        cv2.circle(rgb, point, 6, (0, 200, 255), -1)
+
+
+def create_face_landmarker(model_path=FACE_MODEL):
+    if not model_path.exists():
+        raise FileNotFoundError(
+            f"No se encontró el modelo {model_path}. Descárgalo según el README.")
+    vision = mp.tasks.vision
+    options = vision.FaceLandmarkerOptions(
+        base_options=mp.tasks.BaseOptions(model_asset_buffer=model_path.read_bytes()),
+        running_mode=vision.RunningMode.VIDEO,
+        num_faces=1,
+    )
+    return vision.FaceLandmarker.create_from_options(options)
+
+
 def create_landmarker(model_path=HAND_MODEL):
     if not model_path.exists():
         raise FileNotFoundError(
@@ -137,11 +182,14 @@ class GestureController:
     """Lee la cámara, detecta la mano y publica el último estado para poll()."""
 
     def __init__(self, camera_index: int = 0, *, webcam=None, landmarker=None,
-                 detector: PinchDetector | None = None,
+                 face_landmarker=None, detector: PinchDetector | None = None,
                  clock: Callable[[], int] = now_ms,
                  timeout_ms: int = CAMERA_TIMEOUT_MS):
         self.webcam = webcam if webcam is not None else Webcam(camera_index)
         self.landmarker = landmarker
+        self.face_landmarker = face_landmarker
+        self._head_tilt: float | None = None
+        self._cursor: tuple[float, float] | None = None
         self.detector = detector or PinchDetector()
         self.clock = clock
         self.timeout_ms = timeout_ms
@@ -163,6 +211,8 @@ class GestureController:
     def start(self) -> None:
         if self.landmarker is None:
             self.landmarker = create_landmarker()
+        if self.face_landmarker is None:
+            self.face_landmarker = create_face_landmarker()
         self._last_frame_ms = self.clock()
         self.webcam.start()
         self._thread = Thread(target=self._run, daemon=True)
@@ -175,6 +225,11 @@ class GestureController:
         self.webcam.stop()
         if self.landmarker is not None and hasattr(self.landmarker, "close"):
             self.landmarker.close()
+        self.stop_face()
+
+    def stop_face(self) -> None:
+        if self.face_landmarker is not None and hasattr(self.face_landmarker, "close"):
+            self.face_landmarker.close()
 
     def __enter__(self):
         self.start()
@@ -192,7 +247,8 @@ class GestureController:
     def poll(self) -> GestureState | None:
         with self._lock:
             if self._new_frame:
-                state = GestureState(self._pending_flap, self._hand_visible, self._preview)
+                state = GestureState(self._pending_flap, self._hand_visible, self._preview,
+                                     self._head_tilt, self._cursor)
                 self._new_frame = False
                 self._pending_flap = False
                 return state
@@ -228,10 +284,28 @@ class GestureController:
             height, width = rgb.shape[:2]
             ratio = pinch_ratio(hand, width, height)
         flap = self.detector.update(ratio)
+        cursor = None
+        if ratio is not None:
+            cursor = (hand[INDEX_MCP].x, hand[INDEX_MCP].y)
+
+        # El rostro se analiza antes de dibujar sobre la imagen compartida.
+        face = None
+        if self.face_landmarker is not None:
+            faces = self.face_landmarker.detect_for_video(image, timestamp_ms).face_landmarks
+            face = faces[0] if faces else None
+        tilt = None
+        if face is not None:
+            height, width = rgb.shape[:2]
+            tilt = head_tilt(face, width, height)
+
         if hand is not None:
             draw_hand(rgb, hand, pinched=not self.detector.armed)
+        if face is not None:
+            draw_head(rgb, face)
 
         with self._lock:
+            self._head_tilt = tilt
+            self._cursor = cursor
             self.last_ratio = ratio
             self._new_frame = True
             # Si el juego no llamó a poll() desde el último aleteo, no se pierde.

@@ -3,7 +3,7 @@ import math
 
 import pygame
 
-from constants import BIRD_RADIUS, BIRD_X, FLAP_SPEED, GRAVITY, GROUND_Y
+from flappypinch.constants import BIRD_RADIUS, BIRD_X, FLAP_SPEED, GRAVITY, GROUND_Y
 
 
 class Bird:

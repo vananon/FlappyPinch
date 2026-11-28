@@ -2,7 +2,7 @@
 
 Ángulo en grados, en pantalla: negativo = arriba, positivo = abajo.
 """
-from constants import AIM_MAX_DEGREES, HEAD_DEADZONE
+from flappypinch.constants import AIM_MAX_DEGREES, HEAD_DEADZONE
 
 
 def tilt_to_angle(tilt: float) -> float:

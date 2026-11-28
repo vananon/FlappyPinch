@@ -1,7 +1,7 @@
 """Sesión de 5 minutos: cronómetro, niveles y puntaje acumulado."""
 import math
 
-from constants import PART_COUNT, PART_SECONDS, SESSION_SECONDS
+from flappypinch.constants import PART_COUNT, PART_SECONDS, SESSION_SECONDS
 
 
 class Session:

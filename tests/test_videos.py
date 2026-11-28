@@ -15,7 +15,7 @@ from threading import Event
 import cv2
 import pytest
 
-from gesture import GestureController, create_landmarker
+from flappypinch.vision.gesture import GestureController, create_landmarker
 
 VIDEOS_DIR = Path(__file__).parent / "videos"
 CASES = sorted(VIDEOS_DIR.glob("*.json"))
