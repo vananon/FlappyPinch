@@ -2,7 +2,32 @@
 
 Aletea juntando el pulgar y el índice frente a la cámara. MediaPipe Hand Landmarker detecta la mano y cada pellizco produce un solo aleteo; hay que abrir los dedos antes del siguiente. La barra espaciadora también aletea.
 
-> Estado: la visión está lista. `game.py` es un juego provisional (un círculo que aletea) para probar la conexión; el Desarrollador B lo reemplaza por el juego real.
+## Cómo se juega
+
+1. Pellizca para empezar.
+2. Práctica sin choques: 5 aleteos (Enter la salta).
+3. Cuenta regresiva y sesión de 5:00, dividida en cinco partes neón de un minuto. Cada parte está diseñada a mano y siempre es igual: aviso sin peligro, práctica corta, desafío y descanso con objetos.
+
+   | Parte | Escena | Novedad |
+   | --- | --- | --- |
+   | 1. Arranque | Ciudad, azul | Pilares y primeros objetos |
+   | 2. Cacería | Fábrica, rojo | Pilares móviles y enemigos |
+   | 3. Vacío | Espacio, morado | Meteoritos |
+   | 4. Inversión | Tormenta, verde | Sierras, gravedad invertida y velocidad |
+   | 5. Núcleo | Rojo y negro | Jefe final con tres fases |
+
+4. Cada pilar o sierra superado suma 1 punto. Tienes 5 corazones: chocar con un pilar, una sierra, un meteorito, un enemigo o el borde peligroso quita uno y da 1.5 segundos de inmunidad (el pájaro parpadea).
+   - Sin corazones, pierdes hasta 10 puntos y reapareces tras 2 segundos con la salud completa. El cronómetro sigue, así la sesión siempre dura 5 minutos.
+   - **Disparo:** el pájaro dispara solo, cada 0.45 segundos, con balas ilimitadas. Derrotar un enemigo suma 2 puntos. Pilares y sierras detienen las balas.
+   - **Puntería:** inclina la cabeza a la izquierda para subir el pico y a la derecha para bajarlo (hasta 55°). Con la cabeza recta dispara al frente. Con teclado, usa las flechas arriba y abajo; el ángulo se mantiene al soltarlas.
+   - **Curación** (corazón): recupera 1 corazón.
+   - **Escudo** (azul): 6 segundos sin daño; atraviesas obstáculos y destruyes enemigos y meteoritos al tocarlos. Al terminar quedan 1.5 segundos de inmunidad.
+   - **Portales:** amarillo invierte la gravedad (caes hacia arriba, el pellizco te empuja hacia abajo y el techo hace daño); azul la devuelve. Los portales naranja y celeste cambian la velocidad.
+   - **Jefe** (parte 5): aparece a los 12 segundos y tiene 26 puntos de vida. Derrotarlo suma 50 puntos. Si pierdes todos los corazones, conserva el daño recibido.
+5. Si la cámara no ve la mano, el juego y el cronómetro se pausan.
+6. Al terminar se muestran los puntos, las veces sin corazones y si venciste al jefe. Tras 3 segundos, un pellizco vuelve al inicio.
+
+Esc cierra el juego. El diseño de cada parte se edita en `parts.py` y los valores generales en `constants.py`.
 
 | Archivo | Responsable | Función |
 | --- | --- | --- |
@@ -10,10 +35,57 @@ Aletea juntando el pulgar y el índice frente a la cámara. MediaPipe Hand Landm
 | `gesture.py` | A | Detección de la mano y del pellizco |
 | `calibrar.py` | A | Ventana para calibrar el pellizco y probar cámaras |
 | `models/hand_landmarker.task` | A | Modelo de MediaPipe |
-| `game.py` | B | Estados y bucle principal (ahora provisional) |
+| `game.py` | B | Estados, mensajes y bucle principal |
+| `bird.py`, `obstacles.py` | B | Física, gravedad, obstáculos y portales |
+| `parts.py`, `course.py` | B | Diseño de las cinco partes y su recorrido |
+| `boss.py`, `effects.py` | B | Jefe, destellos y partículas |
+| `aiming.py` | B | Convierte la inclinación de la cabeza en el ángulo del pico |
+| `objects.py`, `inventory.py` | B | Objetos, enemigos, balas, corazones y escudo |
+| `session.py` | B | Cronómetro, niveles y puntaje |
+| `background.py` | B | Fondos neón de cada parte |
 | `main.py`, `constants.py` | Ambos | Arranque y valores compartidos |
 
 Modo sin cámara, solo con la barra espaciadora: `main.py --sin-camara`.
+
+## Pendiente de visión: la cabeza (Desarrollador A)
+
+La cabeza **solo apunta**: no mueve el pájaro. El pellizco sigue siendo el aleteo. El juego ya lee un dato opcional de `GestureState`; falta que `gesture.py` lo envíe.
+
+```python
+@dataclass
+class GestureState:
+    flap: bool
+    hand_visible: bool
+    preview: np.ndarray | None
+    head_tilt: float | None = None  # -1.0 (left) to 1.0 (right), mirrored view
+```
+
+| `head_tilt` | Significado | El pico |
+| --- | --- | --- |
+| `-1.0` | Cabeza inclinada a la izquierda | Sube 55° |
+| `0.0` | Cabeza recta | Al frente |
+| `1.0` | Cabeza inclinada a la derecha | Baja 55° |
+| `None` | No se detecta el rostro | Vuelve al frente |
+
+El juego aplica la zona muerta (±0.15), el ángulo máximo y el suavizado. La visión solo envía el valor sin procesar.
+
+1. Recuperar el modelo de rostro, que está en el historial:
+   `git restore --source 8244e3a -- models/face_landmarker.task`
+2. Crear un Face Landmarker en modo VIDEO con `num_faces=1`, igual que en la demo del profesor.
+3. Usar la misma imagen RGB en espejo que recibe la mano, con marcas de tiempo crecientes.
+4. Calcular el ángulo entre el punto 10 (frente) y el 152 (mentón), **en píxeles**:
+
+   ```python
+   angle = math.degrees(math.atan2(chin_y - top_y, chin_x - top_x))
+   head_tilt = max(-1.0, min(1.0, (angle - 90) / 20))
+   ```
+
+5. Sin rostro, enviar `None`. La pausa sigue dependiendo solo de la mano.
+6. `poll()` debe incluir el último `head_tilt` junto con el resto del estado.
+7. Dibujar los puntos 10 y 152 en la vista previa y agregar pruebas con puntos simulados.
+8. Medir si el juego sigue fluido con los dos modelos, sobre todo con Camo. Si se atrasa, analizar el rostro cada dos imágenes y conservar el último valor.
+
+**Está listo cuando:** la izquierda sube el pico, la derecha lo baja, la cabeza recta dispara al frente, al tapar el rostro vuelve al frente y el pellizco sigue pasando su prueba de 30 aleteos.
 
 ## Instalación en Windows 11
 
@@ -87,6 +159,7 @@ Instala pytest una vez: `.\.venv\Scripts\python.exe -m pip install pytest`.
 | Nivel | Archivo | Qué prueba | Cámara |
 | --- | --- | --- | --- |
 | 1. Unitarias | `tests/test_gesture.py` | Medida del pellizco, umbrales, mano ausente, límite de 500 ms | No (simulada) |
+| 1. Unitarias | `tests/test_world.py`, `tests/test_session.py`, `tests/test_game.py`, `tests/test_objects.py`, `tests/test_parts.py`, `tests/test_head_and_boss.py`, `tests/test_visuals.py` | Física, colisiones, puntaje, cronómetro, niveles, estados y pausa | No (simulada) |
 | 2. Con video | `tests/test_videos.py` | El modelo real de MediaPipe sobre videos con aleteos conocidos | No (video grabado) |
 | 3. Manuales | `calibrar.py --prueba ...` | Prueba en vivo con distintas cámaras y luces | Sí |
 
